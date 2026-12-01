@@ -1,0 +1,26 @@
+[
+  {
+    "order_id": "XT-002-20261127-121415-C7E5",
+    "created_at": "2026-11-27T12:14:15.230998+05:30",
+    "status": "Pending",
+    "payment_method": "UPI",
+    "shipping_method": "Pickup from Store (Kailash Hills, New Delhi - Free)",
+    "customer": {
+      "name": "Test",
+      "phone": "78787878787",
+      "email": "",
+      "address": "Store Pickup - 237 lower, Ground floor, C Block, Kailash Hills, East of Kailash, New Delhi, Delhi 110065",
+      "notes": ""
+    },
+    "items": [
+      {
+        "sku": "XT-002",
+        "name": "Silver Plated Ganeshji on Wooden Pedestal",
+        "price": 4000,
+        "qty": 2,
+        "line_total": 8000
+      }
+    ],
+    "total": 8000
+  }
+]
