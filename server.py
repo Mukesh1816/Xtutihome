@@ -25,6 +25,7 @@ PRODUCTS_FILE = os.path.join(DATA_DIR, "products.json")
 ORDERS_FILE = os.path.join(DATA_DIR, "orders.json")
 SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 CATEGORIES_FILE = os.path.join(DATA_DIR, "categories.json")
+COUPONS_FILE = os.path.join(DATA_DIR, "coupons.json")
 ADMINS_FILE = os.path.join(DATA_DIR, "admins.json")
 
 DEFAULT_SETTINGS = {
@@ -41,14 +42,34 @@ DEFAULT_SETTINGS = {
 }
 
 ADMIN_USERNAME = os.environ.get("ADMIN_USERNAME", "Xtutistoreadmin")
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "Xtuti@storebypoonam")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "Xtuti@Store@Admin")
 STANDARD_USERNAME = os.environ.get("STANDARD_USERNAME", "Xtutihome")
-STANDARD_PASSWORD = os.environ.get("STANDARD_PASSWORD", "Xtuti@HomePoonam")
+STANDARD_PASSWORD = os.environ.get("STANDARD_PASSWORD", "Xtuti@Home@Admin")
+ORDERS_USERNAME = os.environ.get("ORDERS_USERNAME", "Xtutihome")
+ORDERS_PASSWORD = os.environ.get("ORDERS_PASSWORD", "Xtuti@Poonam")
 ADMIN_SECRET = os.environ.get("ADMIN_SECRET", f"{ADMIN_USERNAME}:{ADMIN_PASSWORD}:xtuti")
 
 
 def hash_password(pw):
     return hashlib.sha256(str(pw).encode("utf-8")).hexdigest()
+
+
+ALL_PERMS = ("products", "categories", "bulk", "orders", "coupons", "settings")
+DEFAULT_ROLE_PERMS = {
+    "admin": list(ALL_PERMS) + ["users"],
+    "standard": ["products", "categories", "orders", "coupons"],
+    "orders_coupons": ["orders", "coupons"],
+}
+
+
+def get_user_permissions(user_obj):
+    role = user_obj.get("role", "admin")
+    if role == "admin":
+        return list(DEFAULT_ROLE_PERMS["admin"])
+    custom = user_obj.get("permissions")
+    if isinstance(custom, list):
+        return [p for p in custom if p in ALL_PERMS]
+    return list(DEFAULT_ROLE_PERMS.get(role, ["orders", "coupons"]))
 
 
 def load_admins():
@@ -63,6 +84,7 @@ def load_admins():
                             "username": a["username"],
                             "password_hash": a["password_hash"],
                             "role": a.get("role", "admin"),
+                            **({"permissions": a["permissions"]} if isinstance(a.get("permissions"), list) else {}),
                         }
                         for a in saved
                         if a.get("username") and a.get("password_hash")
@@ -73,7 +95,10 @@ def load_admins():
         admins = [
             {"username": ADMIN_USERNAME, "password_hash": hash_password(ADMIN_PASSWORD), "role": "admin"},
             {"username": STANDARD_USERNAME, "password_hash": hash_password(STANDARD_PASSWORD), "role": "standard"},
+            {"username": ORDERS_USERNAME, "password_hash": hash_password(ORDERS_PASSWORD), "role": "orders_coupons"},
         ]
+    elif not any(a.get("role") == "orders_coupons" for a in admins):
+        admins.append({"username": ORDERS_USERNAME, "password_hash": hash_password(ORDERS_PASSWORD), "role": "orders_coupons"})
     return admins
 
 
@@ -83,18 +108,22 @@ def save_admins(admins):
         json.dump(admins, f, indent=2, ensure_ascii=False)
 
 
-def make_token(username):
-    sig = hmac.new(ADMIN_SECRET.encode("utf-8"), username.encode("utf-8"), hashlib.sha256).hexdigest()
-    return f"{username}:{sig}"
+def make_token(username, role="admin"):
+    payload = f"{username}|{role}"
+    sig = hmac.new(ADMIN_SECRET.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()
+    return f"{payload}:{sig}"
 
 
 def verify_token(token):
     if not token or ":" not in token:
         return None
-    username, sig = token.split(":", 1)
-    expected = make_token(username)
+    payload, sig = token.split(":", 1)
+    username, role = (payload.split("|", 1) if "|" in payload else (payload, None))
+    expected = make_token(username, role) if role else make_token(username)
     if not hmac.compare_digest(token, expected):
         return None
+    if role:
+        return next((a for a in load_admins() if a["username"] == username and a.get("role", "admin") == role), None)
     return next((a for a in load_admins() if a["username"] == username), None)
 
 
@@ -145,6 +174,44 @@ def save_categories(categories):
     os.makedirs(DATA_DIR, exist_ok=True)
     with open(CATEGORIES_FILE, "w", encoding="utf-8") as f:
         json.dump(categories, f, indent=2, ensure_ascii=False)
+
+
+def load_coupons():
+    if os.path.exists(COUPONS_FILE):
+        try:
+            with open(COUPONS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    return data
+        except (json.JSONDecodeError, OSError):
+            pass
+    return []
+
+
+def save_coupons(coupons):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    with open(COUPONS_FILE, "w", encoding="utf-8") as f:
+        json.dump(coupons, f, indent=2, ensure_ascii=False)
+
+
+def evaluate_coupon(code, subtotal):
+    clean = str(code or "").strip().upper()
+    if not clean:
+        return None, 0, "Please enter a coupon code."
+    coupon = next((c for c in load_coupons() if str(c.get("code", "")).strip().upper() == clean), None)
+    if not coupon or not coupon.get("active", True):
+        return None, 0, "Coupon code is invalid or expired."
+    min_order = max(0, int(float(coupon.get("min_order", 0) or 0)))
+    if subtotal < min_order:
+        return None, 0, f"Minimum order of ₹{min_order} required for {clean}."
+    ctype = str(coupon.get("type", "percent")).lower()
+    val = max(0, int(float(coupon.get("value", 0) or 0)))
+    if ctype == "flat":
+        discount = min(subtotal, val)
+    else:
+        val = min(val, 100)
+        discount = min(subtotal, round(subtotal * val / 100))
+    return coupon, discount, ""
 
 
 SEED_PRODUCTS_FILE = os.path.join(BASE_DIR, "seed", "products.json")
@@ -300,6 +367,20 @@ class StoreHandler(BaseHTTPRequestHandler):
     def _require_staff(self):
         return self._require_role("admin", "standard")
 
+    def _require_orders_coupons(self):
+        return self._require_role("admin", "standard", "orders_coupons")
+
+    def _require_perm(self, perm):
+        token = self.headers.get("X-Admin-Token", "")
+        user = verify_token(token)
+        if not user:
+            self._send_json(401, {"error": "Unauthorized. Please login again."})
+            return False
+        if perm not in get_user_permissions(user):
+            self._send_json(403, {"error": f"Permission '{perm}' denied for this user."})
+            return False
+        return True
+
     def _serve_file(self, file_path):
         if not os.path.isfile(file_path):
             self.send_error(404, "File not found")
@@ -339,8 +420,13 @@ class StoreHandler(BaseHTTPRequestHandler):
         if path == "/api/categories":
             return self._send_json(200, load_categories())
 
+        if path == "/api/admin/coupons":
+            if not self._require_perm("coupons"):
+                return
+            return self._send_json(200, load_coupons())
+
         if path == "/api/admin/orders":
-            if not self._require_staff():
+            if not self._require_perm("orders"):
                 return
             return self._send_json(200, list(reversed(load_orders())))
 
@@ -349,11 +435,18 @@ class StoreHandler(BaseHTTPRequestHandler):
                 return
             return self._send_json(
                 200,
-                [{"username": a["username"], "role": a.get("role", "admin")} for a in load_admins()],
+                [
+                    {
+                        "username": a["username"],
+                        "role": a.get("role", "admin"),
+                        "permissions": get_user_permissions(a),
+                    }
+                    for a in load_admins()
+                ],
             )
 
         if path == "/api/admin/products/export-zip":
-            if not self._require_staff():
+            if not self._require_perm("products"):
                 return
             products = load_products()
             csv_buf = io.StringIO()
@@ -399,7 +492,7 @@ class StoreHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/admin/orders/export":
-            if not self._require_staff():
+            if not self._require_perm("orders"):
                 return
             buf = io.StringIO()
             buf.write("\ufeff")
@@ -495,9 +588,10 @@ class StoreHandler(BaseHTTPRequestHandler):
                     200,
                     {
                         "ok": True,
-                        "token": make_token(matched["username"]),
+                        "token": make_token(matched["username"], matched.get("role", "admin")),
                         "username": matched["username"],
                         "role": matched.get("role", "admin"),
+                        "permissions": get_user_permissions(matched),
                     },
                 )
             return self._send_json(401, {"error": "Wrong username or password"})
@@ -512,7 +606,7 @@ class StoreHandler(BaseHTTPRequestHandler):
             user = str(data.get("username", "")).strip()
             pw = str(data.get("password", ""))
             role = str(data.get("role", "admin")).strip().lower()
-            if role not in ("admin", "standard"):
+            if role not in ("admin", "standard", "orders_coupons"):
                 role = "admin"
             if not user or len(pw) < 4:
                 return self._send_json(400, {"error": "Username and at least a 4-character password are required."})
@@ -527,22 +621,22 @@ class StoreHandler(BaseHTTPRequestHandler):
             )
 
         if path == "/api/admin/products":
-            if not self._require_staff():
+            if not self._require_perm("products"):
                 return
             return self._handle_add_product()
 
         if path == "/api/admin/bulk-csv":
-            if not self._require_admin():
+            if not self._require_perm("bulk"):
                 return
             return self._handle_bulk_csv()
 
         if path == "/api/admin/bulk-images":
-            if not self._require_admin():
+            if not self._require_perm("bulk"):
                 return
             return self._handle_bulk_images()
 
         if path == "/api/admin/categories":
-            if not self._require_staff():
+            if not self._require_perm("categories"):
                 return
             try:
                 data = self._read_json()
@@ -558,6 +652,63 @@ class StoreHandler(BaseHTTPRequestHandler):
             save_categories(cats)
             return self._send_json(201, {"categories": cats})
 
+        if path == "/api/coupons/validate":
+            try:
+                data = self._read_json()
+            except (ValueError, json.JSONDecodeError):
+                return self._send_json(400, {"error": "Invalid JSON"})
+            code = str(data.get("code", "")).strip().upper()
+            subtotal = max(0, int(float(data.get("subtotal", 0) or 0)))
+            coupon, discount, err = evaluate_coupon(code, subtotal)
+            if err:
+                return self._send_json(400, {"error": err})
+            return self._send_json(200, {
+                "valid": True,
+                "code": coupon["code"],
+                "type": coupon["type"],
+                "value": coupon["value"],
+                "min_order": coupon.get("min_order", 0),
+                "discount": discount,
+                "final_total": max(0, subtotal - discount),
+            })
+
+        if path == "/api/admin/coupons":
+            if not self._require_perm("coupons"):
+                return
+            try:
+                data = self._read_json()
+            except (ValueError, json.JSONDecodeError):
+                return self._send_json(400, {"error": "Invalid JSON"})
+            code = re.sub(r"[^A-Z0-9_-]", "", str(data.get("code", "")).strip().upper())
+            ctype = str(data.get("type", "percent")).strip().lower()
+            if ctype not in ("percent", "flat"):
+                ctype = "percent"
+            value = max(0, int(float(data.get("value", 0) or 0)))
+            if value == 0 and code:
+                m = re.search(r"(\d{1,3})", code)
+                if m and 1 <= int(m.group(1)) <= 100:
+                    ctype = "percent"
+                    value = int(m.group(1))
+            min_order = max(0, int(float(data.get("min_order", 0) or 0)))
+            if not code or value <= 0:
+                return self._send_json(400, {"error": "Coupon code and positive discount value are required."})
+            if ctype == "percent" and value > 100:
+                return self._send_json(400, {"error": "Percentage discount cannot exceed 100%."})
+            coupons = load_coupons()
+            if any(str(c.get("code", "")).upper() == code for c in coupons):
+                return self._send_json(409, {"error": f"Coupon '{code}' already exists."})
+            ist = timezone(timedelta(hours=5, minutes=30))
+            coupons.append({
+                "code": code,
+                "type": ctype,
+                "value": value,
+                "min_order": min_order,
+                "active": True,
+                "created_at": datetime.now(ist).isoformat(),
+            })
+            save_coupons(coupons)
+            return self._send_json(201, {"coupons": coupons})
+
         self.send_error(404, "Not found")
 
     def do_PUT(self):
@@ -571,18 +722,29 @@ class StoreHandler(BaseHTTPRequestHandler):
                 return self._send_json(400, {"error": "Invalid JSON"})
             user = str(data.get("username", "")).strip()
             pw = str(data.get("password", ""))
-            if not user or len(pw) < 4:
-                return self._send_json(400, {"error": "Username and at least a 4-character password are required."})
+            role = str(data.get("role", "")).strip().lower()
+            has_pw = bool(pw)
+            has_perms = "permissions" in data and isinstance(data["permissions"], list)
+            if not user or (not has_pw and not has_perms):
+                return self._send_json(400, {"error": "Username and password or permissions are required."})
+            if has_pw and len(pw) < 4:
+                return self._send_json(400, {"error": "Password must be at least 4 characters."})
             admins = load_admins()
-            target = next((a for a in admins if a["username"] == user), None)
+            target = next(
+                (a for a in admins if a["username"] == user and (not role or a.get("role", "admin") == role)),
+                None,
+            )
             if not target:
                 return self._send_json(404, {"error": f"User '{user}' not found."})
-            target["password_hash"] = hash_password(pw)
+            if has_pw:
+                target["password_hash"] = hash_password(pw)
+            if has_perms and target.get("role", "admin") != "admin":
+                target["permissions"] = [p for p in data["permissions"] if p in ALL_PERMS]
             save_admins(admins)
-            return self._send_json(200, {"ok": True, "username": user})
+            return self._send_json(200, {"ok": True, "username": user, "permissions": get_user_permissions(target)})
 
         if parsed.path == "/api/admin/settings":
-            if not self._require_admin():
+            if not self._require_perm("settings"):
                 return
             try:
                 data = self._read_json()
@@ -610,7 +772,7 @@ class StoreHandler(BaseHTTPRequestHandler):
             return self._send_json(200, updated)
 
         if parsed.path == "/api/admin/categories":
-            if not self._require_staff():
+            if not self._require_perm("categories"):
                 return
             try:
                 data = self._read_json()
@@ -632,8 +794,25 @@ class StoreHandler(BaseHTTPRequestHandler):
             save_products(products)
             return self._send_json(200, {"categories": cats})
 
+        if parsed.path.startswith("/api/admin/coupons/"):
+            if not self._require_perm("coupons"):
+                return
+            code = unquote(parsed.path[len("/api/admin/coupons/"):]).strip().upper()
+            try:
+                data = self._read_json()
+            except (ValueError, json.JSONDecodeError):
+                return self._send_json(400, {"error": "Invalid JSON"})
+            coupons = load_coupons()
+            target = next((c for c in coupons if str(c.get("code", "")).upper() == code), None)
+            if not target:
+                return self._send_json(404, {"error": f"Coupon {code} not found"})
+            if "active" in data:
+                target["active"] = bool(data["active"])
+            save_coupons(coupons)
+            return self._send_json(200, {"coupons": coupons})
+
         if parsed.path.startswith("/api/admin/orders/"):
-            if not self._require_staff():
+            if not self._require_perm("orders"):
                 return
             order_id = unquote(parsed.path[len("/api/admin/orders/"):]).strip()
             try:
@@ -654,7 +833,7 @@ class StoreHandler(BaseHTTPRequestHandler):
             return self._send_json(200, target)
 
         if parsed.path.startswith("/api/admin/orders/"):
-            if not self._require_staff():
+            if not self._require_perm("orders"):
                 return
             order_id = unquote(parsed.path[len("/api/admin/orders/"):]).strip()
             orders = load_orders()
@@ -669,7 +848,7 @@ class StoreHandler(BaseHTTPRequestHandler):
         if not parsed.path.startswith("/api/admin/products/"):
             self.send_error(404, "Not found")
             return
-        if not self._require_staff():
+        if not self._require_perm("products"):
             return
         caller = verify_token(self.headers.get("X-Admin-Token", ""))
         is_standard = caller and caller.get("role") == "standard"
@@ -729,7 +908,7 @@ class StoreHandler(BaseHTTPRequestHandler):
             return self._send_json(200, {"users": [{"username": a["username"]} for a in remaining]})
 
         if parsed.path.startswith("/api/admin/categories/"):
-            if not self._require_staff():
+            if not self._require_perm("categories"):
                 return
             name = unquote(parsed.path[len("/api/admin/categories/"):]).strip()
             cats = load_categories()
@@ -739,8 +918,19 @@ class StoreHandler(BaseHTTPRequestHandler):
             save_categories(remaining)
             return self._send_json(200, {"categories": remaining})
 
+        if parsed.path.startswith("/api/admin/coupons/"):
+            if not self._require_perm("coupons"):
+                return
+            code = unquote(parsed.path[len("/api/admin/coupons/"):]).strip().upper()
+            coupons = load_coupons()
+            remaining = [c for c in coupons if str(c.get("code", "")).upper() != code]
+            if len(remaining) == len(coupons):
+                return self._send_json(404, {"error": f"Coupon {code} not found"})
+            save_coupons(remaining)
+            return self._send_json(200, {"coupons": remaining})
+
         if parsed.path.startswith("/api/admin/orders/"):
-            if not self._require_staff():
+            if not self._require_perm("orders"):
                 return
             order_id = unquote(parsed.path[len("/api/admin/orders/"):]).strip()
             orders = load_orders()
@@ -755,7 +945,7 @@ class StoreHandler(BaseHTTPRequestHandler):
         if not parsed.path.startswith("/api/admin/products/"):
             self.send_error(404, "Not found")
             return
-        if not self._require_staff():
+        if not self._require_perm("products"):
             return
 
         sku = unquote(parsed.path[len("/api/admin/products/"):]).strip()
@@ -998,6 +1188,15 @@ class StoreHandler(BaseHTTPRequestHandler):
         if not verified_items:
             return self._send_json(400, {"error": "No valid products in order."})
 
+        subtotal = total
+        coupon_code = str(data.get("coupon_code", "")).strip().upper()
+        discount = 0
+        if coupon_code:
+            _, discount, cerr = evaluate_coupon(coupon_code, subtotal)
+            if cerr:
+                return self._send_json(400, {"error": cerr})
+            total = max(0, subtotal - discount)
+
         sku_part = "_".join(i["sku"] for i in verified_items[:3])
         if len(verified_items) > 3:
             sku_part += f"_{len(verified_items) - 3}MORE"
@@ -1021,6 +1220,9 @@ class StoreHandler(BaseHTTPRequestHandler):
                 "notes": str(customer.get("notes", "")).strip(),
             },
             "items": verified_items,
+            "subtotal": subtotal,
+            "coupon_code": coupon_code,
+            "discount": discount,
             "total": total,
         }
         save_order(order_record)
@@ -1029,6 +1231,9 @@ class StoreHandler(BaseHTTPRequestHandler):
             201,
             {
                 "order_id": order_id,
+                "subtotal": subtotal,
+                "coupon_code": coupon_code,
+                "discount": discount,
                 "total": total,
                 "payment_method": payment_method,
                 "shipping_method": shipping_method,
