@@ -174,6 +174,20 @@
           <span>Subtotal</span>
           <strong id="cartSubtotal">&#8377;0</strong>
         </div>
+        <div id="couponBox" style="display:flex;gap:6px;margin:8px 0 4px;">
+          <input type="text" id="couponInput" placeholder="Coupon code (if any)" style="flex:1;padding:7px 10px;border:1px solid #d5cdc2;border-radius:8px;font-size:0.86rem;text-transform:uppercase;" />
+          <button type="button" id="applyCouponBtn" class="btn btn-outline btn-sm">Apply</button>
+          <button type="button" id="removeCouponBtn" class="btn btn-outline btn-sm hidden">Remove</button>
+        </div>
+        <p id="couponMsg" style="font-size:0.78rem;margin:2px 0 6px;display:none;"></p>
+        <div id="cartDiscountRow" class="cart-summary-row hidden" style="color:#1f7a4c;font-size:0.9rem;">
+          <span>Discount (<span id="appliedCouponLabel"></span>)</span>
+          <strong id="cartDiscountAmount">-&#8377;0</strong>
+        </div>
+        <div id="cartPayableRow" class="cart-summary-row hidden" style="border-top:1px dashed #dfd7cc;padding-top:6px;margin-top:4px;">
+          <span>Total Payable</span>
+          <strong id="cartPayableTotal">&#8377;0</strong>
+        </div>
 
         <form id="checkoutForm" class="checkout-form">
           <h3>Quick Checkout</h3>
@@ -223,7 +237,7 @@
           <p class="upi-title">Pay via PhonePe / Google Pay / Paytm</p>
           <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;text-align:left;background:#fff;padding:8px 10px;border-radius:8px;border:1px solid #e6dfd5;">
             <label style="display:flex;align-items:center;gap:6px;font-size:0.84rem;font-weight:600;cursor:pointer;">
-              <input type="checkbox" id="upiEditableInApp" checked />
+              <input type="checkbox" id="upiEditableInApp" />
               <span>Allow editing amount in UPI app (PhonePe / GPay / Paytm)</span>
             </label>
             <div style="display:flex;align-items:center;gap:6px;">

@@ -197,9 +197,40 @@ function renderCart() {
   const totalItems = state.cart.reduce((sum, i) => sum + i.qty, 0);
   const subtotal = state.cart.reduce((sum, i) => sum + i.price * i.qty, 0);
 
+  let discount = 0;
+  if (state.appliedCoupon && subtotal > 0) {
+    const c = state.appliedCoupon;
+    if (subtotal >= (c.min_order || 0)) {
+      discount = c.type === "flat"
+        ? Math.min(subtotal, Number(c.value || 0))
+        : Math.min(subtotal, Math.round((subtotal * Number(c.value || 0)) / 100));
+    } else {
+      state.appliedCoupon = null;
+    }
+  }
+  const payableTotal = Math.max(0, subtotal - discount);
+
   els.cartCount.textContent = totalItems;
-  els.cartHeaderTotal.textContent = formatINR(subtotal);
+  els.cartHeaderTotal.textContent = formatINR(payableTotal);
   els.cartSubtotal.textContent = formatINR(subtotal);
+
+  const discRow = document.getElementById("cartDiscountRow");
+  const payRow = document.getElementById("cartPayableRow");
+  const discAmtEl = document.getElementById("cartDiscountAmount");
+  const payAmtEl = document.getElementById("cartPayableTotal");
+  const discLabelEl = document.getElementById("appliedCouponLabel");
+  if (discRow && payRow) {
+    if (discount > 0 && state.appliedCoupon) {
+      discLabelEl.textContent = state.appliedCoupon.code;
+      discAmtEl.textContent = `-${formatINR(discount)}`;
+      payAmtEl.textContent = formatINR(payableTotal);
+      discRow.classList.remove("hidden");
+      payRow.classList.remove("hidden");
+    } else {
+      discRow.classList.add("hidden");
+      payRow.classList.add("hidden");
+    }
+  }
 
   if (state.cart.length === 0) {
     els.cartItems.innerHTML = '<p class="cart-empty">Your cart is empty. Add products to get started.</p>';
@@ -231,8 +262,9 @@ function renderCart() {
     .join("");
 
   const lines = state.cart.map((i) => `• ${i.name} (${i.sku}) x${i.qty} = ${formatINR(i.price * i.qty)}`);
+  const discountNote = discount > 0 && state.appliedCoupon ? `\nCoupon (${state.appliedCoupon.code}): -${formatINR(discount)}` : "";
   const waText = encodeURIComponent(
-    `Hello Xtuti, I would like to order:\n${lines.join("\n")}\nTotal: ${formatINR(subtotal)}`
+    `Hello Xtuti, I would like to order:\n${lines.join("\n")}${discountNote}\nTotal: ${formatINR(payableTotal)}`
   );
   els.whatsappOrderBtn.href = `https://wa.me/919810069119?text=${waText}`;
 }
@@ -420,6 +452,7 @@ els.cartItems.addEventListener("click", (e) => {
       body: JSON.stringify({
         payment_method: selectedPayment,
         shipping_method: selectedShipping,
+        coupon_code: state.appliedCoupon ? state.appliedCoupon.code : "",
         customer: {
           name: document.getElementById("custName").value,
           phone: document.getElementById("custPhone").value,
@@ -442,6 +475,15 @@ els.cartItems.addEventListener("click", (e) => {
     const custAddrVal = finalAddress;
 
     state.cart = [];
+    state.appliedCoupon = null;
+    const couponInputEl = document.getElementById("couponInput");
+    const couponMsgEl = document.getElementById("couponMsg");
+    const applyCouponBtnEl = document.getElementById("applyCouponBtn");
+    const removeCouponBtnEl = document.getElementById("removeCouponBtn");
+    if (couponInputEl) couponInputEl.value = "";
+    if (couponMsgEl) couponMsgEl.style.display = "none";
+    if (applyCouponBtnEl) applyCouponBtnEl.classList.remove("hidden");
+    if (removeCouponBtnEl) removeCouponBtnEl.classList.add("hidden");
     saveCart();
     renderCart();
     els.confirmedOrderId.textContent = data.order_id;
@@ -479,10 +521,10 @@ els.cartItems.addEventListener("click", (e) => {
       const customAmtEl = document.getElementById("upiCustomAmount");
       const applyAmtBtn = document.getElementById("upiApplyAmountBtn");
       if (customAmtEl) customAmtEl.value = data.total;
-      if (editableCb) editableCb.checked = true;
+      if (editableCb) editableCb.checked = false;
 
       const refreshUpiPayment = () => {
-        const allowEdit = editableCb ? editableCb.checked : true;
+        const allowEdit = editableCb ? editableCb.checked : false;
         const customVal = customAmtEl ? Number(customAmtEl.value || data.total) : data.total;
         const payAmt = customVal > 0 ? customVal : data.total;
         const amtParam = allowEdit ? "" : `&am=${encodeURIComponent(payAmt)}`;
@@ -544,6 +586,62 @@ els.copyUpiBtn.addEventListener("click", async () => {
 });
 
 els.continueShoppingBtn.addEventListener("click", closeCart);
+
+const applyCouponBtn = document.getElementById("applyCouponBtn");
+const removeCouponBtn = document.getElementById("removeCouponBtn");
+const couponInput = document.getElementById("couponInput");
+const couponMsg = document.getElementById("couponMsg");
+
+if (applyCouponBtn && couponInput) {
+  applyCouponBtn.addEventListener("click", async () => {
+    const code = couponInput.value.trim().toUpperCase();
+    const subtotal = state.cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+    if (!code) {
+      couponMsg.textContent = "Please enter a coupon code.";
+      couponMsg.style.color = "#8b2626";
+      couponMsg.style.display = "block";
+      return;
+    }
+    try {
+      const res = await fetch("/api/coupons/validate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code, subtotal }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        state.appliedCoupon = null;
+        couponMsg.textContent = data.error || "Invalid coupon code.";
+        couponMsg.style.color = "#8b2626";
+        couponMsg.style.display = "block";
+        renderCart();
+        return;
+      }
+      state.appliedCoupon = data;
+      couponMsg.textContent = `Coupon ${data.code} applied! You saved ${formatINR(data.discount)}.`;
+      couponMsg.style.color = "#1f7a4c";
+      couponMsg.style.display = "block";
+      applyCouponBtn.classList.add("hidden");
+      if (removeCouponBtn) removeCouponBtn.classList.remove("hidden");
+      renderCart();
+    } catch {
+      couponMsg.textContent = "Could not verify coupon right now.";
+      couponMsg.style.color = "#8b2626";
+      couponMsg.style.display = "block";
+    }
+  });
+}
+
+if (removeCouponBtn) {
+  removeCouponBtn.addEventListener("click", () => {
+    state.appliedCoupon = null;
+    if (couponInput) couponInput.value = "";
+    if (couponMsg) couponMsg.style.display = "none";
+    if (applyCouponBtn) applyCouponBtn.classList.remove("hidden");
+    removeCouponBtn.classList.add("hidden");
+    renderCart();
+  });
+}
 
 async function init() {
   const [prodRes, setRes, catRes] = await Promise.all([

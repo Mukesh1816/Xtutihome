@@ -79,6 +79,7 @@
       <button type="button" class="cat-tab active" data-tab="productsTab">All Products (Edit / Remove)</button>
       <button type="button" class="cat-tab" data-tab="addTab">+ Add Single Product</button>
       <button type="button" class="cat-tab" data-tab="catTab">Categories</button>
+      <button type="button" class="cat-tab" data-tab="couponsTab">Coupons / Discounts</button>
       <button type="button" class="cat-tab" data-tab="bulkTab">Bulk CSV Upload</button>
       <button type="button" class="cat-tab" data-tab="ordersTab">Customer Orders</button>
       <button type="button" class="cat-tab" data-tab="upiTab">Store, UPI &amp; Social</button>
@@ -199,6 +200,51 @@
             </tr>
           </thead>
           <tbody id="adminCategoryRows"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Tab: Coupons & Discounts -->
+    <section id="couponsTab" class="card-panel hidden">
+      <h2 style="margin-top: 0;">Coupons &amp; Discount Codes</h2>
+      <p style="color: var(--muted); font-size: 0.9rem;">
+        Create discount coupons for customers (both Main Admin &amp; Standard User can create, pause, or delete coupons).
+      </p>
+      <form id="createCouponForm" style="display: flex; flex-wrap: wrap; gap: 10px; align-items: end; margin-bottom: 18px;">
+        <div class="form-field" style="min-width: 150px;">
+          <label for="couponCodeInput">Coupon Code *</label>
+          <input type="text" id="couponCodeInput" placeholder="e.g. DIWALI10" style="text-transform: uppercase;" required />
+        </div>
+        <div class="form-field" style="min-width: 140px;">
+          <label for="couponTypeInput">Type *</label>
+          <select id="couponTypeInput">
+            <option value="percent">Percentage (%)</option>
+            <option value="flat">Flat Amount (&#8377;)</option>
+          </select>
+        </div>
+        <div class="form-field" style="min-width: 110px;">
+          <label for="couponValueInput">Discount Value *</label>
+          <input type="number" id="couponValueInput" min="1" placeholder="10" required />
+        </div>
+        <div class="form-field" style="min-width: 120px;">
+          <label for="couponMinOrderInput">Min Order (&#8377;)</label>
+          <input type="number" id="couponMinOrderInput" min="0" value="0" placeholder="0" />
+        </div>
+        <button type="submit" class="btn btn-primary">+ Create Coupon</button>
+      </form>
+      <p id="couponStatus" class="status-msg hidden"></p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Discount</th>
+              <th>Min Order</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="adminCouponRows"></tbody>
         </table>
       </div>
     </section>
@@ -330,7 +376,8 @@
         <div class="form-field">
           <label for="newAdminRole">User Role *</label>
           <select id="newAdminRole">
-            <option value="standard">Standard User (Single Upload, Create Category, Orders &amp; Status)</option>
+            <option value="standard">Standard User (Single Upload, Create Category, Orders &amp; Coupons)</option>
+            <option value="orders_coupons">Orders &amp; Coupons Only (Customer Orders &amp; Discounts)</option>
             <option value="admin">Admin (Full Access)</option>
           </select>
         </div>
@@ -345,6 +392,7 @@
             <tr>
               <th>Username</th>
               <th>Role</th>
+              <th>Permissions</th>
               <th>New Password</th>
               <th>Actions</th>
             </tr>
@@ -372,6 +420,7 @@
     let adminToken = sessionStorage.getItem("xtuti_admin_token") || "";
     let userRole = sessionStorage.getItem("xtuti_admin_role") || "admin";
     let userName = sessionStorage.getItem("xtuti_admin_user") || "";
+    let userPerms = JSON.parse(sessionStorage.getItem("xtuti_admin_perms") || "null");
     let allProducts = [];
 
     function askConfirm(message) {
@@ -426,16 +475,37 @@
 
     function applyRoleUI() {
       const isStandard = userRole === "standard";
+      const isOrdersOnly = userRole === "orders_coupons";
       const badge = document.getElementById("roleBadge");
       if (badge) {
         const displayUser = userName === "Xtutistoreadmin" ? "Xtutihome" : userName;
-        badge.textContent = displayUser ? `(${displayUser} — ${isStandard ? "Standard User" : "Admin"})` : "";
+        const roleLabel = isOrdersOnly ? "Orders & Coupons" : isStandard ? "Standard User" : "Admin";
+        badge.textContent = displayUser ? `(${displayUser} — ${roleLabel})` : "";
       }
 
-      const adminOnlyTabs = ["bulkTab", "upiTab", "usersTab"];
+      const tabPermMap = {
+        productsTab: "products",
+        addTab: "products",
+        catTab: "categories",
+        bulkTab: "bulk",
+        ordersTab: "orders",
+        couponsTab: "coupons",
+        upiTab: "settings",
+        usersTab: "users",
+      };
+      const defaultPerms = userRole === "admin"
+        ? ["products", "categories", "bulk", "orders", "coupons", "settings", "users"]
+        : isOrdersOnly
+        ? ["orders", "coupons"]
+        : ["products", "categories", "orders", "coupons"];
+      const activePerms = Array.isArray(userPerms) ? userPerms : defaultPerms;
+
+      let firstVisibleTab = null;
       document.querySelectorAll("[data-tab]").forEach((btn) => {
-        const hide = isStandard && adminOnlyTabs.includes(btn.dataset.tab);
-        btn.classList.toggle("hidden", hide);
+        const reqPerm = tabPermMap[btn.dataset.tab];
+        const allowed = userRole === "admin" || (reqPerm && activePerms.includes(reqPerm));
+        btn.classList.toggle("hidden", !allowed);
+        if (allowed && !firstVisibleTab) firstVisibleTab = btn.dataset.tab;
       });
 
       const prodTabBtn = document.querySelector('[data-tab="productsTab"]');
@@ -443,8 +513,9 @@
         prodTabBtn.textContent = "All Products (Edit / Remove)";
       }
 
-      const defaultTab = isStandard ? "addTab" : "productsTab";
-      const activeBtn = document.querySelector(`[data-tab="${defaultTab}"]`);
+      const preferred = isOrdersOnly ? "ordersTab" : isStandard ? "addTab" : "productsTab";
+      const preferredBtn = document.querySelector(`[data-tab="${preferred}"]:not(.hidden)`);
+      const activeBtn = preferredBtn || (firstVisibleTab ? document.querySelector(`[data-tab="${firstVisibleTab}"]`) : null);
       if (activeBtn) activeBtn.click();
     }
 
@@ -475,9 +546,12 @@
         adminToken = data.token;
         userRole = data.role || "admin";
         userName = data.username || username;
+        userPerms = Array.isArray(data.permissions) ? data.permissions : null;
         sessionStorage.setItem("xtuti_admin_token", data.token);
         sessionStorage.setItem("xtuti_admin_role", userRole);
         sessionStorage.setItem("xtuti_admin_user", userName);
+        if (userPerms) sessionStorage.setItem("xtuti_admin_perms", JSON.stringify(userPerms));
+        else sessionStorage.removeItem("xtuti_admin_perms");
         showAdmin();
       } catch {
         loginError.textContent = "Could not connect to server.";
@@ -489,8 +563,11 @@
       adminToken = "";
       userRole = "admin";
       userName = "";
+      userPerms = null;
       sessionStorage.removeItem("xtuti_admin_token");
       sessionStorage.removeItem("xtuti_admin_role");
+      sessionStorage.removeItem("xtuti_admin_user");
+      sessionStorage.removeItem("xtuti_admin_perms");
       sessionStorage.removeItem("xtuti_admin_user");
       showLogin();
     });
@@ -500,10 +577,11 @@
       btn.addEventListener("click", () => {
         document.querySelectorAll("[data-tab]").forEach((b) => b.classList.remove("active"));
         btn.classList.add("active");
-        ["productsTab", "addTab", "catTab", "bulkTab", "ordersTab", "upiTab", "usersTab"].forEach((id) => {
+        ["productsTab", "addTab", "catTab", "couponsTab", "bulkTab", "ordersTab", "upiTab", "usersTab"].forEach((id) => {
           document.getElementById(id).classList.toggle("hidden", id !== btn.dataset.tab);
         });
         if (btn.dataset.tab === "catTab") loadCategories();
+        if (btn.dataset.tab === "couponsTab") loadCoupons();
         if (btn.dataset.tab === "ordersTab") loadOrders();
         if (btn.dataset.tab === "upiTab") loadUpiSettings();
         if (btn.dataset.tab === "usersTab") loadAdminUsers();
@@ -834,6 +912,102 @@
       }
     });
 
+    async function loadCoupons() {
+      const tbody = document.getElementById("adminCouponRows");
+      if (!tbody) return;
+      try {
+        const coupons = await api("/api/admin/coupons");
+        if (!coupons.length) {
+          tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No coupons created yet.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = coupons
+          .map(
+            (c) => `
+            <tr>
+              <td><strong>${c.code}</strong></td>
+              <td>${c.type === "flat" ? "&#8377;" + c.value + " OFF" : c.value + "% OFF"}</td>
+              <td>&#8377;${c.min_order || 0}</td>
+              <td><span style="font-weight:600;color:${c.active !== false ? "#1f7a4c" : "#8b2626"};">${c.active !== false ? "Active" : "Paused"}</span></td>
+              <td style="white-space:nowrap;">
+                <button type="button" class="btn btn-outline btn-sm" data-toggle-coupon="${c.code}" data-next-active="${c.active !== false ? "0" : "1"}">${c.active !== false ? "Pause" : "Activate"}</button>
+                <button type="button" class="btn-danger btn-sm" data-del-coupon="${c.code}">Delete</button>
+              </td>
+            </tr>
+          `
+          )
+          .join("");
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="5">${err.message}</td></tr>`;
+      }
+    }
+
+    document.getElementById("couponCodeInput").addEventListener("input", (e) => {
+      const valInput = document.getElementById("couponValueInput");
+      const typeInput = document.getElementById("couponTypeInput");
+      const m = e.target.value.toUpperCase().match(/(\d{1,3})/);
+      if (m) {
+        const num = Number(m[1]);
+        if (num >= 1 && num <= 100) {
+          typeInput.value = "percent";
+          valInput.value = String(num);
+        }
+      }
+    });
+
+    document.getElementById("createCouponForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById("couponStatus");
+      statusEl.className = "status-msg hidden";
+      try {
+        const code = document.getElementById("couponCodeInput").value.trim().toUpperCase();
+        const type = document.getElementById("couponTypeInput").value;
+        const value = Number(document.getElementById("couponValueInput").value);
+        const min_order = Number(document.getElementById("couponMinOrderInput").value || 0);
+        await api("/api/admin/coupons", {
+          method: "POST",
+          body: JSON.stringify({ code, type, value, min_order }),
+        });
+        statusEl.textContent = `Coupon "${code}" created!`;
+        statusEl.className = "status-msg status-ok";
+        e.target.reset();
+        document.getElementById("couponMinOrderInput").value = "0";
+        loadCoupons();
+      } catch (err) {
+        statusEl.textContent = err.message;
+        statusEl.className = "status-msg status-err";
+      }
+    });
+
+    document.getElementById("adminCouponRows").addEventListener("click", async (e) => {
+      const toggleBtn = e.target.closest("[data-toggle-coupon]");
+      if (toggleBtn) {
+        const code = toggleBtn.dataset.toggleCoupon;
+        const active = toggleBtn.dataset.nextActive === "1";
+        try {
+          await api(`/api/admin/coupons/${encodeURIComponent(code)}`, {
+            method: "PUT",
+            body: JSON.stringify({ active }),
+          });
+          loadCoupons();
+        } catch (err) {
+          alert(err.message);
+        }
+        return;
+      }
+      const delBtn = e.target.closest("[data-del-coupon]");
+      if (delBtn) {
+        const code = delBtn.dataset.delCoupon;
+        if (!(await askConfirm(`Delete coupon "${code}"?`))) return;
+        try {
+          await api(`/api/admin/coupons/${encodeURIComponent(code)}`, { method: "DELETE" });
+          loadCoupons();
+        } catch (err) {
+          alert(err.message);
+        }
+      }
+    });
+
     async function loadOrders() {
       const container = document.getElementById("ordersList");
       try {
@@ -1058,22 +1232,40 @@
       }
     });
 
+    const PERM_LABELS = [
+      ["products", "Products"],
+      ["categories", "Categories"],
+      ["bulk", "Bulk Upload"],
+      ["orders", "Orders"],
+      ["coupons", "Coupons"],
+      ["settings", "Settings/UPI"],
+    ];
+
     async function loadAdminUsers() {
       const users = await api("/api/admin/users");
       document.getElementById("adminUserRows").innerHTML = users
-        .map(
-          (u) => `
+        .map((u) => {
+          const role = u.role || "admin";
+          const perms = Array.isArray(u.permissions) ? u.permissions : [];
+          const permsHtml = role === "admin"
+            ? '<span style="font-size:0.8rem;color:#1f7a4c;font-weight:600;">Full Access (All)</span>'
+            : `<div style="display:flex;flex-wrap:wrap;gap:6px 10px;max-width:290px;">${PERM_LABELS.map(
+                ([k, lbl]) =>
+                  `<label style="display:inline-flex;align-items:center;gap:4px;font-size:0.78rem;cursor:pointer;"><input type="checkbox" data-perm="${k}" ${perms.includes(k) ? "checked" : ""} style="width:auto;" /><span>${lbl}</span></label>`
+              ).join("")}</div>`;
+          return `
           <tr>
             <td><strong>${u.username}</strong></td>
-            <td><span class="cat-pill">${u.role === "standard" ? "Standard" : "Admin"}</span></td>
-            <td><input type="password" class="inline-num" style="width: 200px;" placeholder="New password" data-user-pw="${u.username}" /></td>
+            <td><span class="cat-pill">${role === "orders_coupons" ? "Orders &amp; Coupons" : role === "standard" ? "Standard" : "Admin"}</span></td>
+            <td>${permsHtml}</td>
+            <td><input type="password" class="inline-num" style="width: 170px;" placeholder="New password (optional)" data-user-pw="${u.username}" /></td>
             <td style="white-space: nowrap;">
-              <button type="button" class="btn btn-outline btn-sm" data-save-user="${u.username}">Update Password</button>
+              <button type="button" class="btn btn-outline btn-sm" data-save-user="${u.username}" data-user-role="${role}">Save</button>
               <button type="button" class="btn-danger btn-sm" data-del-user="${u.username}">Delete</button>
             </td>
           </tr>
-        `
-        )
+        `;
+        })
         .join("");
     }
 
@@ -1103,20 +1295,31 @@
       const saveBtn = e.target.closest("[data-save-user]");
       if (saveBtn) {
         const username = saveBtn.dataset.saveUser;
-        const pwInput = saveBtn.closest("tr").querySelector("[data-user-pw]");
+        const role = saveBtn.dataset.userRole || "";
+        const row = saveBtn.closest("tr");
+        const pwInput = row.querySelector("[data-user-pw]");
         const password = pwInput.value;
-        if (password.length < 4) {
+        const permBoxes = Array.from(row.querySelectorAll("[data-perm]"));
+        const permissions = permBoxes.length ? permBoxes.filter((cb) => cb.checked).map((cb) => cb.dataset.perm) : undefined;
+        if (password && password.length < 4) {
+          alert("Password must be at least 4 characters.");
+          return;
+        }
+        if (!password && !permissions) {
           alert("Please enter a password of at least 4 characters.");
           return;
         }
         try {
+          const payload = { username, role };
+          if (password) payload.password = password;
+          if (permissions) payload.permissions = permissions;
           await api("/api/admin/users", {
             method: "PUT",
-            body: JSON.stringify({ username, password }),
+            body: JSON.stringify(payload),
           });
           pwInput.value = "";
-          saveBtn.textContent = "Updated!";
-          setTimeout(() => (saveBtn.textContent = "Update Password"), 1500);
+          saveBtn.textContent = "Saved!";
+          setTimeout(() => (saveBtn.textContent = "Save"), 1500);
         } catch (err) {
           alert(err.message);
         }
