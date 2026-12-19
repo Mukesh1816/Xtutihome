@@ -1,5 +1,44 @@
 [
   {
+    "sku": "XT-063",
+    "name": "Hammered Silver Pomegranate Spoon Rests (Set of 5)",
+    "category": "Serveware",
+    "price": 2500,
+    "stock": 10,
+    "in_stock": true,
+    "featured": true,
+    "short_description": "Set of 5 handcrafted hammered silver pomegranate spoon rests for luxury table hosting.",
+    "description": "Set of 5 artisanal hammered silver-finish pomegranate-shaped spoon rests, designed to keep dining tables spotless while adding refined festive elegance. Ideal for luxury entertaining and housewarming gifting.",
+    "image": "/static/images/products/xt-063-pomegranate-spoon-rest-set.jpg",
+    "show_variants": true
+  },
+  {
+    "sku": "XT-061",
+    "name": "Hammered Silver Pomegranate Platter with Server (12 Inch)",
+    "category": "Tableware",
+    "price": 2500,
+    "stock": 10,
+    "in_stock": true,
+    "featured": true,
+    "short_description": "12-inch hammered silver pomegranate platter with brass branch handle and matching server.",
+    "description": "Handcrafted 12-inch hammered silver-finish pomegranate serving platter featuring an artisanal brass pomegranate branch handle and a matching silver cake/pie server with brass finial. Ideal for luxury entertaining, festive hosting, and gifting.",
+    "image": "/static/images/products/xt-061-pomegranate-platter-branch.jpg",
+    "show_variants": true
+  },
+  {
+    "sku": "XT-062",
+    "name": "Hammered Silver Pomegranate Crown Platter with Server (12 Inch)",
+    "category": "Tableware",
+    "price": 2500,
+    "stock": 10,
+    "in_stock": true,
+    "featured": true,
+    "short_description": "12-inch hammered silver pomegranate platter with gold finial knob and matching server.",
+    "description": "Handcrafted 12-inch hammered silver-finish pomegranate serving platter accented with a sculpted antique gold pomegranate knob and a matching silver cake/pie server with brass branch handle. Ideal for luxury table styling and gifting.",
+    "image": "/static/images/products/xt-062-pomegranate-platter-knob.jpg",
+    "show_variants": true
+  },
+  {
     "sku": "XT-001",
     "name": "Bansuri Silver Plated Ganeshji (6 Inch)",
     "featured": false,
@@ -9,7 +48,8 @@
     "stock": 25,
     "price": 2000,
     "category": "Idols & Pooja Decor",
-    "image": "/static/images/products/bansuri-silver-plated-ganeshji-6-inch.jpg"
+    "image": "/static/images/products/bansuri-silver-plated-ganeshji-6-inch.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-002",
@@ -21,7 +61,8 @@
     "stock": 25,
     "price": 4000,
     "category": "Idols & Pooja Decor",
-    "image": "/static/images/products/silver-plated-ganeshji-on-wooden-pedestal.jpg"
+    "image": "/static/images/products/silver-plated-ganeshji-on-wooden-pedestal.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-003",
@@ -33,7 +74,8 @@
     "stock": 25,
     "price": 1800,
     "category": "Idols & Pooja Decor",
-    "image": "/static/images/products/aluminium-agarbatti-stand-gold-silver.jpg"
+    "image": "/static/images/products/aluminium-agarbatti-stand-gold-silver.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-004",
@@ -43,9 +85,24 @@
     "description": "Artisanal decorative Shankh presented in a convertible leatherette tissue box. Available in Small 5\" (Rs. 2000), Medium 6\" (Rs. 3000), and Large 9\" (Rs. 5000).",
     "in_stock": true,
     "stock": 25,
-    "price": 4000,
+    "price": 2000,
     "category": "Idols & Pooja Decor",
-    "image": "/static/images/products/shankh-in-leatherette-box-tissue-box-convertible.jpg"
+    "image": "/static/images/products/shankh-in-leatherette-box-tissue-box-convertible.jpg",
+    "variants": [
+      {
+        "label": "Small 5\"",
+        "price": 2000
+      },
+      {
+        "label": "Medium 6\"",
+        "price": 3000
+      },
+      {
+        "label": "Large 9\"",
+        "price": 5000
+      }
+    ],
+    "show_variants": true
   },
   {
     "sku": "XT-006",
@@ -57,7 +114,8 @@
     "stock": 25,
     "price": 4000,
     "category": "Idols & Pooja Decor",
-    "image": "/static/images/products/laxmi-ganeshji-idol-set-6-inch.jpg"
+    "image": "/static/images/products/laxmi-ganeshji-idol-set-6-inch.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-011",
@@ -69,7 +127,8 @@
     "stock": 25,
     "price": 1200,
     "category": "Door Hangings & Torans",
-    "image": "/static/images/products/silver-chilli-evil-eye-nazar-battu-door-hanging.jpg"
+    "image": "/static/images/products/silver-chilli-evil-eye-nazar-battu-door-hanging.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-014",
@@ -81,7 +140,8 @@
     "stock": 25,
     "price": 5000,
     "category": "Door Hangings & Torans",
-    "image": "/static/images/products/handcrafted-pink-lotus-lily-pad-door-toran.jpg"
+    "image": "/static/images/products/handcrafted-pink-lotus-lily-pad-door-toran.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-015",
@@ -93,7 +153,8 @@
     "stock": 25,
     "price": 2500,
     "category": "Door Hangings & Torans",
-    "image": "/static/images/products/jute-rope-silver-temple-bells-door-toran.jpg"
+    "image": "/static/images/products/jute-rope-silver-temple-bells-door-toran.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-016",
@@ -105,7 +166,8 @@
     "stock": 25,
     "price": 3500,
     "category": "Door Hangings & Torans",
-    "image": "/static/images/products/silver-lotus-medallion-bell-door-toran.jpg"
+    "image": "/static/images/products/silver-lotus-medallion-bell-door-toran.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-017",
@@ -117,55 +179,100 @@
     "stock": 25,
     "price": 2500,
     "category": "Door Hangings & Torans",
-    "image": "/static/images/products/pearl-flower-brass-bell-festive-door-toran.jpg"
+    "image": "/static/images/products/pearl-flower-brass-bell-festive-door-toran.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-019",
-    "name": "Royal Blue & Gold Embossed Kamdhenu Cow & Calf Set",
+    "name": "Royal Blue & Gold Embossed Nandi Ji Idol",
     "featured": true,
-    "short_description": "Hand-painted blue & gold Kamdhenu idol",
-    "description": "Vibrant royal blue Kamdhenu cow and calf idol with embossed antique gold-finish detailing.",
-    "in_stock": true,
-    "stock": 25,
-    "price": 3200,
-    "category": "Idols & Pooja Decor",
-    "image": "/static/images/products/royal-blue-gold-embossed-kamdhenu-cow-calf-set.jpg"
-  },
-  {
-    "sku": "XT-020",
-    "name": "Antique Gold Embossed Kamdhenu Cow & Calf Idol",
-    "featured": true,
-    "short_description": "Full antique gold Kamdhenu cow & calf",
-    "description": "Traditional antique gold-finish Kamdhenu cow and calf sculpture symbolizing prosperity and abundance.",
+    "short_description": "Hand-painted blue & gold Nandi Ji idol | 10\": ₹2,000 & 15\": ₹3,500",
+    "description": "Vibrant royal blue Nandi Ji idol with embossed antique gold-finish detailing. Available in 10\" (₹2,000) and 15\" (₹3,500).",
     "in_stock": true,
     "stock": 25,
     "price": 3500,
     "category": "Idols & Pooja Decor",
-    "image": "/static/images/products/antique-gold-embossed-kamdhenu-cow-calf-idol.jpg"
+    "image": "/static/images/products/royal-blue-gold-embossed-kamdhenu-cow-calf-set.jpg",
+    "variants": [
+      {
+        "label": "15\"",
+        "price": 3500
+      },
+      {
+        "label": "10\"",
+        "price": 2000
+      }
+    ],
+    "show_variants": true
+  },
+  {
+    "sku": "XT-020",
+    "name": "Antique Gold Embossed Nandi Ji Idol",
+    "featured": true,
+    "short_description": "Full antique gold Nandi Ji idol | 10\": ₹2,000 & 15\": ₹3,500",
+    "description": "Traditional antique gold-finish Nandi Ji sculpture symbolizing strength and devotion. Available in 10\" (₹2,000) and 15\" (₹3,500).",
+    "in_stock": true,
+    "stock": 25,
+    "price": 3500,
+    "category": "Idols & Pooja Decor",
+    "image": "/static/images/products/antique-gold-embossed-kamdhenu-cow-calf-idol.jpg",
+    "variants": [
+      {
+        "label": "15\"",
+        "price": 3500
+      },
+      {
+        "label": "10\"",
+        "price": 2000
+      }
+    ],
+    "show_variants": true
   },
   {
     "sku": "XT-021",
-    "name": "White Marble Finish & Gold Kamdhenu Cow & Calf Set",
+    "name": "White Marble Finish & Gold Nandi Ji Idol",
     "featured": true,
-    "short_description": "Ivory marble-finish Kamdhenu with gold work",
-    "description": "Serene white marble-finish Kamdhenu cow and calf adorned with intricate embossed gold-toned ornaments.",
+    "short_description": "Ivory marble-finish Nandi Ji with gold work | 10\": ₹2,000 & 15\": ₹3,500",
+    "description": "Serene white marble-finish Nandi Ji idol adorned with intricate embossed gold-toned ornaments. Available in 10\" (₹2,000) and 15\" (₹3,500).",
     "in_stock": true,
     "stock": 25,
-    "price": 3400,
+    "price": 3500,
     "category": "Idols & Pooja Decor",
-    "image": "/static/images/products/white-marble-finish-gold-kamdhenu-cow-calf-set.jpg"
+    "image": "/static/images/products/white-marble-finish-gold-kamdhenu-cow-calf-set.jpg",
+    "variants": [
+      {
+        "label": "15\"",
+        "price": 3500
+      },
+      {
+        "label": "10\"",
+        "price": 2000
+      }
+    ],
+    "show_variants": true
   },
   {
     "sku": "XT-022",
     "name": "Silver Plated Panchmukhi Hanumanji & Ram Bhakt Set",
     "featured": true,
-    "short_description": "Silver-clad temple Hanumanji idol set",
-    "description": "Devotional Hanumanji idol ensemble with fine silver-plated crown and ornate detailing.",
+    "short_description": "Silver-plated Panchmukhi Hanumanji & Ram Bhakt set | 12\": ₹8,000 & 5\": ₹1,500",
+    "description": "Devotional Hanumanji idol ensemble with fine silver-plated crown and ornate detailing. Available in 12\" (₹8,000) and 5\" (₹1,500).",
     "in_stock": true,
     "stock": 25,
-    "price": 4500,
+    "price": 8000,
     "category": "Idols & Pooja Decor",
-    "image": "/static/images/products/silver-plated-panchmukhi-hanumanji-ram-bhakt-set.jpg"
+    "image": "/static/images/products/silver-plated-panchmukhi-hanumanji-ram-bhakt-set.jpg",
+    "variants": [
+      {
+        "label": "12\"",
+        "price": 8000
+      },
+      {
+        "label": "5\"",
+        "price": 1500
+      }
+    ],
+    "show_variants": true
   },
   {
     "sku": "XT-023",
@@ -177,7 +284,8 @@
     "stock": 25,
     "price": 2800,
     "category": "Home Decor & Vases",
-    "image": "/static/images/products/hammered-silver-lotus-bud-urli-flower-vase.jpg"
+    "image": "/static/images/products/hammered-silver-lotus-bud-urli-flower-vase.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-028",
@@ -189,7 +297,8 @@
     "stock": 25,
     "price": 4200,
     "category": "Candle Holders & Lanterns",
-    "image": "/static/images/products/pierced-brass-garden-hurricane-lanterns-set-of-2.jpg"
+    "image": "/static/images/products/pierced-brass-garden-hurricane-lanterns-set-of-2.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-031",
@@ -201,7 +310,8 @@
     "stock": 25,
     "price": 2400,
     "category": "Serveware",
-    "image": "/static/images/products/golden-bee-mesh-food-cover-cloche-ivory-black.jpg"
+    "image": "/static/images/products/golden-bee-mesh-food-cover-cloche-ivory-black.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-035",
@@ -213,7 +323,8 @@
     "stock": 25,
     "price": 3100,
     "category": "Tableware",
-    "image": "/static/images/products/striped-flamingo-lotus-tray-tissue-box-coaster-set.jpg"
+    "image": "/static/images/products/striped-flamingo-lotus-tray-tissue-box-coaster-set.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-036",
@@ -225,7 +336,8 @@
     "stock": 25,
     "price": 3500,
     "category": "Serveware",
-    "image": "/static/images/products/silver-salad-serving-spoons-with-gold-shell-handles-set-of-5.jpg"
+    "image": "/static/images/products/silver-salad-serving-spoons-with-gold-shell-handles-set-of-5.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-037",
@@ -237,7 +349,8 @@
     "stock": 25,
     "price": 3500,
     "category": "Serveware",
-    "image": "/media/xt-037.jpg"
+    "image": "/media/xt-037.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-038",
@@ -249,7 +362,8 @@
     "stock": 25,
     "price": 3600,
     "category": "Serveware",
-    "image": "/static/images/products/swan-lake-hand-painted-serving-trays-tissue-box-set.jpg"
+    "image": "/static/images/products/swan-lake-hand-painted-serving-trays-tissue-box-set.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-039",
@@ -261,7 +375,8 @@
     "stock": 25,
     "price": 3200,
     "category": "Bath & Vanity",
-    "image": "/static/images/products/swan-lake-gold-rimmed-bathroom-vanity-dispenser-tray-set.jpg"
+    "image": "/static/images/products/swan-lake-gold-rimmed-bathroom-vanity-dispenser-tray-set.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-043",
@@ -273,7 +388,8 @@
     "stock": 25,
     "price": 3500,
     "category": "Serveware",
-    "image": "/media/xt-043.jpg"
+    "image": "/media/xt-043.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-045",
@@ -285,7 +401,8 @@
     "stock": 25,
     "price": 3500,
     "category": "Serveware",
-    "image": "/media/xt-045.jpg"
+    "image": "/media/xt-045.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-046",
@@ -297,7 +414,8 @@
     "stock": 25,
     "price": 3500,
     "category": "Serveware",
-    "image": "/media/xt-046.jpg"
+    "image": "/media/xt-046.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-047",
@@ -309,7 +427,8 @@
     "stock": 25,
     "price": 3500,
     "category": "Serveware",
-    "image": "/media/xt-047.jpg"
+    "image": "/media/xt-047.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-048",
@@ -321,7 +440,8 @@
     "stock": 25,
     "price": 2500,
     "category": "Tableware",
-    "image": "/media/xt-048.jpg"
+    "image": "/media/xt-048.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-049",
@@ -333,7 +453,8 @@
     "stock": 25,
     "price": 2000,
     "category": "Tableware",
-    "image": "/media/xt-049.jpg"
+    "image": "/media/xt-049.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-050",
@@ -345,7 +466,8 @@
     "stock": 25,
     "price": 1500,
     "category": "Bath & Vanity",
-    "image": "/media/xt-050.jpg"
+    "image": "/media/xt-050.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-051",
@@ -357,7 +479,8 @@
     "stock": 25,
     "price": 1500,
     "category": "Bath & Vanity",
-    "image": "/media/xt-051.jpg"
+    "image": "/media/xt-051.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-052",
@@ -369,7 +492,8 @@
     "stock": 25,
     "price": 800,
     "category": "Tableware",
-    "image": "/media/xt-052.jpg"
+    "image": "/media/xt-052.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-054",
@@ -381,7 +505,8 @@
     "stock": 25,
     "price": 1500,
     "category": "Bath & Vanity",
-    "image": "/media/xt-054.jpg"
+    "image": "/media/xt-054.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-008",
@@ -393,7 +518,8 @@
     "stock": 25,
     "price": 3000,
     "category": "Idols & Pooja Decor",
-    "image": "/media/xt-008.jpg"
+    "image": "/media/xt-008.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-033",
@@ -403,9 +529,10 @@
     "description": "Handcrafted hammered metal dry-fruit serving bowl accented with a sculptural gold pomegranate branch handle.",
     "in_stock": true,
     "stock": 25,
-    "price": 2100,
+    "price": 1500,
     "category": "Serveware",
-    "image": "/media/xt-033.jpg"
+    "image": "/media/xt-033.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-055",
@@ -417,7 +544,8 @@
     "stock": 25,
     "price": 1500,
     "category": "Bath & Vanity",
-    "image": "/media/xt-055.jpg"
+    "image": "/media/xt-055.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-056",
@@ -429,7 +557,8 @@
     "stock": 25,
     "price": 3500,
     "category": "Tableware",
-    "image": "/media/xt-056.jpg"
+    "image": "/media/xt-056.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-057",
@@ -441,7 +570,8 @@
     "stock": 25,
     "price": 3500,
     "category": "Tableware",
-    "image": "/media/xt-057.jpg"
+    "image": "/media/xt-057.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-058",
@@ -453,7 +583,8 @@
     "short_description": "Pair of handcrafted jute rope door hangings with silver ghungroo bells & pearls",
     "description": "Handcrafted pair of artisanal jute rope door hangings adorned with silver-finish ghungroo bells, pearl clusters, and temple bells. Ideal for main wooden double doors, pooja rooms, and festive welcoming decor.",
     "featured": true,
-    "image": "/media/xt-058.jpg"
+    "image": "/media/xt-058.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-059",
@@ -465,7 +596,8 @@
     "short_description": "Handwoven cane rectangular tissue box cover with embossed silver lotus & leaf accent",
     "description": "Artisanal handwoven rattan cane rectangular tissue box holder embellished with an intricately embossed silver-finish lotus flower and leaf motif on the front and top. Perfect for dining tables, coffee tables, and luxury gifting.",
     "featured": true,
-    "image": "/media/xt-059.jpg"
+    "image": "/media/xt-059.jpg",
+    "show_variants": true
   },
   {
     "sku": "XT-060",
@@ -477,6 +609,7 @@
     "short_description": "4-inch embossed silver-plated Laxmi Charan Paduka pair in velvet box",
     "description": "Handcrafted 4-inch embossed silver-plated Laxmi Charan Paduka featuring intricate floral, lotus, and rope-border detailing, presented in a luxury taupe velvet gift box with an antique brass clasp. Ideal for Diwali pooja, Griha Pravesh, and auspicious gifting.",
     "featured": true,
-    "image": "/media/xt-060.jpg"
+    "image": "/media/xt-060.jpg",
+    "show_variants": true
   }
 ]

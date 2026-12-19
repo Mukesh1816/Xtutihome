@@ -55,21 +55,28 @@
     </div>
   </header>
 
-  <!-- Simple Hero -->
+  <!-- Luxury Auto-Sliding Hero -->
   <section class="hero">
-    <div class="container hero-inner">
-      <div>
+    <div class="container hero-grid">
+      <div class="hero-copy">
         <p class="hero-kicker">Festive &amp; Artisanal Collection</p>
         <h1>Handcrafted Luxury Gifting, Home Decor &amp; Puja Decor</h1>
         <p class="hero-sub">
           Curated gift &amp; home decor pieces ready to ship. Order online or call us at
           <a href="tel:+919810069119">9810069119</a>.
         </p>
+        <div class="hero-actions">
+          <a href="#catalog" class="btn btn-primary">Shop All Products</a>
+          <button type="button" id="heroFeaturedBtn" class="btn btn-outline">View Featured</button>
+          <a href="#about" class="btn btn-outline">About Us</a>
+        </div>
       </div>
-      <div class="hero-actions">
-        <a href="#catalog" class="btn btn-primary">Shop All Products</a>
-        <button type="button" id="heroFeaturedBtn" class="btn btn-outline">View Featured</button>
-        <a href="#about" class="btn btn-outline">About Us</a>
+
+      <div id="heroSlider" class="hero-slider" aria-label="Featured collection showcase">
+        <div id="heroSlides" class="hero-slides"></div>
+        <button type="button" id="heroPrevBtn" class="hero-nav hero-prev" aria-label="Previous slide">&#8249;</button>
+        <button type="button" id="heroNextBtn" class="hero-nav hero-next" aria-label="Next slide">&#8250;</button>
+        <div id="heroDots" class="hero-dots" aria-label="Slide indicators"></div>
       </div>
     </div>
   </section>
@@ -110,6 +117,51 @@
     </div>
   </section>
 
+  <!-- Testimonials -->
+  <section id="testimonials" class="testimonials-section">
+    <div class="container">
+      <p class="hero-kicker">Client Love</p>
+      <h2>What Our Patrons Say</h2>
+      <div class="testimonials-grid">
+        <article class="testimonial-card">
+          <div class="testimonial-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+          <p class="testimonial-quote">&ldquo;Ordered the Silver Plated Ganeshji and Laxmi Charan in velvet gift boxes for Diwali gifting. The finish, weight, and packaging felt truly heirloom-worthy.&rdquo;</p>
+          <div class="testimonial-author">
+            <strong>Meera Kapoor</strong>
+            <span>New Delhi</span>
+          </div>
+        </article>
+        <article class="testimonial-card">
+          <div class="testimonial-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+          <p class="testimonial-quote">&ldquo;The mother-of-pearl serving spoons and rattan lotus tissue box completely elevated our dining table. Every guest asked where we bought them from.&rdquo;</p>
+          <div class="testimonial-author">
+            <strong>Ananya Mehra</strong>
+            <span>Gurugram</span>
+          </div>
+        </article>
+        <article class="testimonial-card">
+          <div class="testimonial-stars" aria-label="5 out of 5 stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div>
+          <p class="testimonial-quote">&ldquo;Same-day delivery in Delhi-NCR and super responsive service. The handcrafted bedside tray set and towel racks look even better in person.&rdquo;</p>
+          <div class="testimonial-author">
+            <strong>Rohan Malhotra</strong>
+            <span>South Delhi</span>
+          </div>
+        </article>
+      </div>
+
+      <div id="igReelsWrap" class="ig-reels-wrap hidden">
+        <div class="ig-reels-head">
+          <div>
+            <p class="hero-kicker">Instagram Reels &amp; Video Testimonials</p>
+            <h3>Latest 10 Videos from @xtutihome</h3>
+          </div>
+          <a href="https://www.instagram.com/xtutihome" data-social="instagram" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Follow @xtutihome</a>
+        </div>
+        <div id="igReelsGrid" class="ig-reels-grid"></div>
+      </div>
+    </div>
+  </section>
+
   <!-- Footer -->
   <footer class="site-footer">
     <div class="container footer-inner">
@@ -147,6 +199,7 @@
           </div>
           <h2 id="modalTitle"></h2>
           <p id="modalPrice" class="modal-price"></p>
+          <div id="modalVariants" class="variant-pills hidden"></div>
           <p id="modalShort" class="modal-short"></p>
           <p id="modalDesc" class="modal-desc"></p>
           <p id="modalStock" class="stock-tag"></p>

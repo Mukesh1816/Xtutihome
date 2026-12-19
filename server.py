@@ -26,6 +26,7 @@ ORDERS_FILE = os.path.join(DATA_DIR, "orders.json")
 SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
 CATEGORIES_FILE = os.path.join(DATA_DIR, "categories.json")
 COUPONS_FILE = os.path.join(DATA_DIR, "coupons.json")
+IG_VIDEOS_FILE = os.path.join(DATA_DIR, "instagram_videos.json")
 ADMINS_FILE = os.path.join(DATA_DIR, "admins.json")
 
 DEFAULT_SETTINGS = {
@@ -33,6 +34,7 @@ DEFAULT_SETTINGS = {
     "upi_payee_name": "Xtuti by Poonam Barman",
     "facebook_url": "https://www.facebook.com/xtutipoonam/",
     "instagram_url": "https://www.instagram.com/xtutihome",
+    "ig_access_token": os.environ.get("IG_ACCESS_TOKEN", ""),
     "cod_enabled": False,
     "store_address": "237 lower, Ground floor, C Block, Kailash Hills, East of Kailash, New Delhi, Delhi 110065",
     "store_email": "xtutithestore_@hotmail.com",
@@ -212,6 +214,77 @@ def evaluate_coupon(code, subtotal):
         val = min(val, 100)
         discount = min(subtotal, round(subtotal * val / 100))
     return coupon, discount, ""
+
+
+def load_ig_videos():
+    if os.path.exists(IG_VIDEOS_FILE):
+        try:
+            with open(IG_VIDEOS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                if isinstance(data, list):
+                    return data[:10]
+        except (json.JSONDecodeError, OSError):
+            pass
+    return []
+
+
+def save_ig_videos(videos):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    trimmed = list(videos)[:10]
+    with open(IG_VIDEOS_FILE, "w", encoding="utf-8") as f:
+        json.dump(trimmed, f, indent=2, ensure_ascii=False)
+    return trimmed
+
+
+def sync_instagram_videos(token):
+    token = str(token or "").strip()
+    if not token:
+        return None, "Instagram Graph API Access Token is not configured."
+    import urllib.request
+    import urllib.parse
+    url = (
+        "https://graph.instagram.com/me/media?"
+        + urllib.parse.urlencode({
+            "fields": "id,caption,media_type,media_url,thumbnail_url,permalink,timestamp",
+            "limit": "30",
+            "access_token": token,
+        })
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+    except Exception as e:
+        return None, f"Instagram sync failed: {e}"
+
+    items = payload.get("data") or []
+    videos = [
+        {
+            "id": str(it.get("id", "")),
+            "caption": str(it.get("caption", "") or "").strip()[:180],
+            "media_url": str(it.get("media_url", "")),
+            "thumbnail_url": str(it.get("thumbnail_url", "")),
+            "permalink": str(it.get("permalink", "")),
+            "timestamp": str(it.get("timestamp", "")),
+        }
+        for it in items
+        if str(it.get("media_type", "")).upper() == "VIDEO"
+    ]
+    videos.sort(key=lambda v: v.get("timestamp", ""), reverse=True)
+    saved = save_ig_videos(videos[:10])
+    return saved, ""
+
+
+def _ig_auto_sync_loop():
+    import time
+    while True:
+        try:
+            tok = load_settings().get("ig_access_token", "")
+            if tok:
+                sync_instagram_videos(tok)
+        except Exception:
+            pass
+        time.sleep(6 * 3600)
 
 
 SEED_PRODUCTS_FILE = os.path.join(BASE_DIR, "seed", "products.json")
@@ -419,6 +492,9 @@ class StoreHandler(BaseHTTPRequestHandler):
 
         if path == "/api/categories":
             return self._send_json(200, load_categories())
+
+        if path == "/api/instagram-videos":
+            return self._send_json(200, load_ig_videos())
 
         if path == "/api/admin/coupons":
             if not self._require_perm("coupons"):
@@ -709,6 +785,47 @@ class StoreHandler(BaseHTTPRequestHandler):
             save_coupons(coupons)
             return self._send_json(201, {"coupons": coupons})
 
+        if path == "/api/admin/instagram-videos/sync":
+            if not self._require_perm("settings"):
+                return
+            try:
+                data = self._read_json()
+            except (ValueError, json.JSONDecodeError):
+                data = {}
+            tok = str(data.get("ig_access_token", "")).strip() or load_settings().get("ig_access_token", "")
+            if tok and data.get("ig_access_token"):
+                s = load_settings()
+                s["ig_access_token"] = tok
+                save_settings(s)
+            videos, err = sync_instagram_videos(tok)
+            if err:
+                return self._send_json(400, {"error": err})
+            return self._send_json(200, {"videos": videos, "count": len(videos)})
+
+        if path == "/api/admin/instagram-videos":
+            if not self._require_perm("settings"):
+                return
+            try:
+                data = self._read_json()
+            except (ValueError, json.JSONDecodeError):
+                return self._send_json(400, {"error": "Invalid JSON"})
+            permalink = str(data.get("permalink", "")).strip()
+            caption = str(data.get("caption", "")).strip()[:180]
+            if not permalink or "instagram.com" not in permalink:
+                return self._send_json(400, {"error": "Valid Instagram Reel/Post URL is required."})
+            ist = timezone(timedelta(hours=5, minutes=30))
+            videos = load_ig_videos()
+            videos.insert(0, {
+                "id": f"manual-{uuid.uuid4().hex[:8]}",
+                "caption": caption,
+                "media_url": "",
+                "thumbnail_url": "",
+                "permalink": permalink,
+                "timestamp": datetime.now(ist).isoformat(),
+            })
+            saved = save_ig_videos(videos)
+            return self._send_json(201, {"videos": saved})
+
         self.send_error(404, "Not found")
 
     def do_PUT(self):
@@ -889,6 +1006,22 @@ class StoreHandler(BaseHTTPRequestHandler):
             if data.get("image_data"):
                 target["image"] = save_base64_image(data["image_data"], data.get("image_name", target["sku"]))
 
+        if "show_variants" in data:
+            target["show_variants"] = bool(data["show_variants"])
+        if "variants" in data and isinstance(data["variants"], list):
+            clean_vars = []
+            for v in data["variants"]:
+                lbl = str(v.get("label", "")).strip() if isinstance(v, dict) else ""
+                if lbl:
+                    vprice = max(0, int(float(v.get("price", 0) or 0)))
+                    clean_vars.append({"label": lbl, "price": vprice})
+            if clean_vars:
+                target["variants"] = clean_vars
+                if target.get("show_variants", True):
+                    target["price"] = clean_vars[0]["price"]
+            else:
+                target.pop("variants", None)
+
         save_products(products)
         return self._send_json(200, target)
 
@@ -928,6 +1061,15 @@ class StoreHandler(BaseHTTPRequestHandler):
                 return self._send_json(404, {"error": f"Coupon {code} not found"})
             save_coupons(remaining)
             return self._send_json(200, {"coupons": remaining})
+
+        if parsed.path.startswith("/api/admin/instagram-videos/"):
+            if not self._require_perm("settings"):
+                return
+            vid_id = unquote(parsed.path[len("/api/admin/instagram-videos/"):]).strip()
+            videos = load_ig_videos()
+            remaining = [v for v in videos if str(v.get("id", "")) != vid_id]
+            save_ig_videos(remaining)
+            return self._send_json(200, {"videos": remaining})
 
         if parsed.path.startswith("/api/admin/orders/"):
             if not self._require_perm("orders"):
@@ -1012,6 +1154,18 @@ class StoreHandler(BaseHTTPRequestHandler):
             "category": category,
             "image": image_path,
         }
+        if "show_variants" in data:
+            new_product["show_variants"] = bool(data["show_variants"])
+        if isinstance(data.get("variants"), list):
+            clean_vars = [
+                {"label": str(v.get("label", "")).strip(), "price": max(0, int(float(v.get("price", 0) or 0)))}
+                for v in data["variants"]
+                if isinstance(v, dict) and str(v.get("label", "")).strip()
+            ]
+            if clean_vars:
+                new_product["variants"] = clean_vars
+                if new_product.get("show_variants", True):
+                    new_product["price"] = clean_vars[0]["price"]
         products.insert(0, new_product)
         save_products(products)
         return self._send_json(201, new_product)
@@ -1172,15 +1326,28 @@ class StoreHandler(BaseHTTPRequestHandler):
         for item in items:
             sku = item.get("sku")
             qty = max(1, int(item.get("qty", 1)))
+            variant_label = str(item.get("variant", "")).strip()
             product = products_by_sku.get(sku)
             if not product:
                 continue
-            line_total = product["price"] * qty
+            unit_price = product["price"]
+            item_name = product["name"]
+            if variant_label and isinstance(product.get("variants"), list):
+                matched_var = next(
+                    (v for v in product["variants"] if str(v.get("label", "")).strip().lower() == variant_label.lower()),
+                    None,
+                )
+                if matched_var:
+                    unit_price = int(matched_var["price"])
+                    variant_label = matched_var["label"]
+                    item_name = f"{product['name']} ({variant_label})"
+            line_total = unit_price * qty
             total += line_total
             verified_items.append({
                 "sku": sku,
-                "name": product["name"],
-                "price": product["price"],
+                "name": item_name,
+                "variant": variant_label,
+                "price": unit_price,
                 "qty": qty,
                 "line_total": line_total,
             })
@@ -1243,6 +1410,7 @@ class StoreHandler(BaseHTTPRequestHandler):
 
 
 def main():
+    threading.Thread(target=_ig_auto_sync_loop, daemon=True).start()
     port = int(os.environ.get("PORT", "8080"))
     server = ThreadingHTTPServer(("0.0.0.0", port), StoreHandler)
     print(f"Xtuti store running on http://0.0.0.0:{port}", flush=True)

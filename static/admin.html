@@ -161,6 +161,17 @@
           </div>
         </div>
         <div class="form-field full-span">
+          <label>Sizes &amp; Rates (optional — bas Size aur Rate daalein)</label>
+          <div id="newVariantsList" class="var-list"></div>
+          <div style="display: flex; align-items: center; gap: 14px; margin-top: 6px; flex-wrap: wrap;">
+            <button type="button" class="btn btn-outline btn-sm add-var-row" data-target="#newVariantsList">+ Add Size &amp; Rate</button>
+            <label style="display: inline-flex; align-items: center; gap: 6px; font-weight: 500; font-size: 0.85rem; cursor: pointer;">
+              <input type="checkbox" id="newShowVariants" checked />
+              Show size buttons below product on website
+            </label>
+          </div>
+        </div>
+        <div class="form-field full-span">
           <label for="newShortDesc">Short Description</label>
           <input type="text" id="newShortDesc" placeholder="Short tagline shown on product card" />
         </div>
@@ -356,6 +367,23 @@
           <p id="upiSettingsStatus" class="status-msg hidden"></p>
         </div>
       </form>
+
+      <hr style="margin: 26px 0; border: 0; border-top: 1px solid var(--border);" />
+      <h3 style="margin-top: 0;">Instagram Video Testimonials (Auto-Keeps Latest 10)</h3>
+      <p style="color: var(--muted); font-size: 0.88rem;">
+        Connect your <strong>Instagram Graph API Access Token</strong> to auto-sync your latest 10 videos every 6 hours (older videos are automatically deleted), or paste any Instagram Reel URL below.
+      </p>
+      <div style="display: flex; flex-wrap: wrap; gap: 10px; max-width: 720px; margin-bottom: 14px;">
+        <input type="text" id="igAccessTokenInput" class="search-input" style="flex: 1; min-width: 240px;" placeholder="Instagram Graph API Access Token" />
+        <button type="button" id="igSyncNowBtn" class="btn btn-primary btn-sm">Sync Latest 10 Videos</button>
+      </div>
+      <form id="igManualForm" style="display: flex; flex-wrap: wrap; gap: 10px; max-width: 720px; margin-bottom: 12px;">
+        <input type="url" id="igManualUrl" class="search-input" style="flex: 1; min-width: 240px;" placeholder="https://www.instagram.com/reel/..." required />
+        <input type="text" id="igManualCaption" class="search-input" style="flex: 1; min-width: 180px;" placeholder="Short caption / review (optional)" />
+        <button type="submit" class="btn btn-outline btn-sm">+ Add Reel</button>
+      </form>
+      <p id="igSyncStatus" class="status-msg hidden"></p>
+      <div id="igAdminList" style="display: flex; flex-direction: column; gap: 8px; max-width: 720px;"></div>
     </section>
 
     <!-- Tab 6: Admin Users -->
@@ -635,6 +663,57 @@
       }
     });
 
+    function escapeAttr(val) {
+      return String(val ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+    }
+
+    function variantRowHtml(label = "", price = "") {
+      return `
+        <div class="var-row" style="display: flex; gap: 6px; align-items: center; margin-top: 4px;">
+          <input type="text" class="var-label" value="${escapeAttr(label)}" placeholder="Size (e.g. 10 Inch or 12x8 Inch)" style="flex: 1.4; min-width: 130px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.78rem;" />
+          <input type="number" class="var-price" value="${escapeAttr(price)}" placeholder="Rate (₹)" min="0" style="flex: 1; min-width: 75px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.78rem;" />
+          <button type="button" class="btn-danger btn-sm var-remove" title="Remove size" style="padding: 2px 7px;">&times;</button>
+        </div>
+      `;
+    }
+
+    function renderVariantRows(variants) {
+      if (!Array.isArray(variants) || !variants.length) return "";
+      return variants.map((v) => variantRowHtml(v.label, v.price)).join("");
+    }
+
+    function readVariantsFromContainer(container) {
+      if (!container) return [];
+      return Array.from(container.querySelectorAll(".var-row"))
+        .map((row) => {
+          const label = row.querySelector(".var-label")?.value.trim() || "";
+          const rawPrice = row.querySelector(".var-price")?.value;
+          const price = rawPrice === "" || rawPrice == null ? NaN : Number(rawPrice);
+          return label && !Number.isNaN(price) && price >= 0 ? { label, price: Math.round(price) } : null;
+        })
+        .filter(Boolean);
+    }
+
+    document.addEventListener("click", (e) => {
+      const addBtn = e.target.closest(".add-var-row");
+      if (addBtn) {
+        const list = addBtn.dataset.target
+          ? document.querySelector(addBtn.dataset.target)
+          : addBtn.closest("td, .form-field")?.querySelector(".var-list");
+        if (list) list.insertAdjacentHTML("beforeend", variantRowHtml());
+        return;
+      }
+      const remBtn = e.target.closest(".var-remove");
+      if (remBtn) {
+        remBtn.closest(".var-row")?.remove();
+      }
+    });
+
+    const newVariantsListEl = document.getElementById("newVariantsList");
+    if (newVariantsListEl && !newVariantsListEl.children.length) {
+      newVariantsListEl.innerHTML = variantRowHtml();
+    }
+
     function renderProductRows() {
       const q = document.getElementById("adminSearch").value.trim().toLowerCase();
       const filtered = allProducts.filter(
@@ -652,6 +731,14 @@
               <input type="text" data-field="name" value="${String(p.name || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}" style="width: 100%; min-width: 220px; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; font-weight: 600; font-size: 0.88rem;" />
               <input type="text" data-field="short_description" value="${String(p.short_description || "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;")}" placeholder="Short description" style="width: 100%; min-width: 220px; padding: 4px 8px; margin-top: 4px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.8rem;" />
               <textarea data-field="description" rows="2" placeholder="Full description" style="width: 100%; min-width: 220px; padding: 4px 8px; margin-top: 4px; border: 1px solid var(--border); border-radius: 6px; font-size: 0.78rem; resize: vertical;">${String(p.description || "").replace(/&/g, "&amp;").replace(/</g, "&lt;")}</textarea>
+              <div class="var-list" style="margin-top: 4px;">${renderVariantRows(p.variants)}</div>
+              <div style="display: flex; align-items: center; gap: 10px; margin-top: 4px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-outline btn-sm add-var-row" style="padding: 2px 8px; font-size: 0.74rem;">+ Add Size &amp; Rate</button>
+                <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.76rem; color: var(--muted); cursor: pointer;">
+                  <input type="checkbox" data-field="show_variants" ${(p.show_variants !== false && Array.isArray(p.variants) && p.variants.length) || p.show_variants === true ? "checked" : ""} />
+                  Show size buttons on website
+                </label>
+              </div>
               <div style="font-size: 0.76rem; color: var(--muted); margin-top: 2px;">${p.category}</div>
             </td>
             <td><input type="number" class="inline-num" data-field="price" value="${p.price}" min="0" /></td>
@@ -708,14 +795,17 @@
         }
         const short_description = row.querySelector('[data-field="short_description"]').value.trim();
         const description = row.querySelector('[data-field="description"]').value.trim();
-        const price = Number(row.querySelector('[data-field="price"]').value);
+        const variants = readVariantsFromContainer(row.querySelector(".var-list"));
+        const show_variants = row.querySelector('[data-field="show_variants"]').checked;
+        const priceInput = Number(row.querySelector('[data-field="price"]').value);
+        const price = show_variants && variants.length ? variants[0].price : priceInput;
         const stock = Number(row.querySelector('[data-field="stock"]').value);
         const featured = row.querySelector('[data-field="featured"]').checked;
         saveBtn.textContent = "Saving...";
         try {
           await api(`/api/admin/products/${encodeURIComponent(sku)}`, {
             method: "PUT",
-            body: JSON.stringify({ name, short_description, description, price, stock, featured }),
+            body: JSON.stringify({ name, short_description, description, variants, show_variants, price, stock, featured }),
           });
           saveBtn.textContent = "Saved!";
           setTimeout(() => (saveBtn.textContent = "Save"), 1200);
@@ -836,6 +926,8 @@
             stock: document.getElementById("newStock").value,
             short_description: document.getElementById("newShortDesc").value,
             description: document.getElementById("newDesc").value,
+            variants: readVariantsFromContainer(document.getElementById("newVariantsList")),
+            show_variants: document.getElementById("newShowVariants")?.checked !== false,
             featured: document.getElementById("newFeatured").checked,
             image_data,
             image_name,
@@ -844,6 +936,8 @@
         statusEl.textContent = `Product ${created.sku} ("${created.name}") has been added!`;
         statusEl.className = "status-msg status-ok";
         e.target.reset();
+        const nvList = document.getElementById("newVariantsList");
+        if (nvList) nvList.innerHTML = variantRowHtml();
         await loadProducts();
         document.getElementById("newSku").value = "";
         suggestNextSku();
@@ -971,6 +1065,8 @@
         statusEl.textContent = `Coupon "${code}" created!`;
         statusEl.className = "status-msg status-ok";
         e.target.reset();
+        const nvList = document.getElementById("newVariantsList");
+        if (nvList) nvList.innerHTML = variantRowHtml();
         document.getElementById("couponMinOrderInput").value = "0";
         loadCoupons();
       } catch (err) {
@@ -1201,8 +1297,86 @@
         document.getElementById("settingAboutP1").value = s.about_p1 || "";
         document.getElementById("settingAboutP2").value = s.about_p2 || "";
         document.getElementById("settingCodEnabled").checked = Boolean(s.cod_enabled);
+        const igTokEl = document.getElementById("igAccessTokenInput");
+        if (igTokEl && s.ig_access_token) igTokEl.value = s.ig_access_token;
+        loadAdminIgVideos();
       } catch {}
     }
+
+    async function loadAdminIgVideos() {
+      const box = document.getElementById("igAdminList");
+      if (!box) return;
+      try {
+        const res = await fetch("/api/instagram-videos");
+        const vids = await res.json();
+        if (!vids.length) {
+          box.innerHTML = '<span style="color:var(--muted);font-size:0.85rem;">No Instagram videos added/synced yet.</span>';
+          return;
+        }
+        box.innerHTML = vids.map((v, idx) => `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--border);border-radius:8px;background:#fff;font-size:0.84rem;">
+            <div style="min-width:0;">
+              <strong>#${idx + 1}</strong>
+              <a href="${v.permalink}" target="_blank" rel="noopener">${v.permalink}</a>
+              ${v.caption ? `<div style="color:var(--muted);font-size:0.78rem;">${v.caption}</div>` : ""}
+            </div>
+            <button type="button" class="btn-danger btn-sm" data-del-ig="${v.id}">Remove</button>
+          </div>
+        `).join("");
+      } catch {}
+    }
+
+    document.getElementById("igSyncNowBtn").addEventListener("click", async () => {
+      const statusEl = document.getElementById("igSyncStatus");
+      statusEl.className = "status-msg hidden";
+      try {
+        const ig_access_token = document.getElementById("igAccessTokenInput").value.trim();
+        const res = await api("/api/admin/instagram-videos/sync", {
+          method: "POST",
+          body: JSON.stringify({ ig_access_token }),
+        });
+        statusEl.textContent = `Synced ${res.count} latest video(s) from Instagram (older videos auto-removed).`;
+        statusEl.className = "status-msg status-ok";
+        loadAdminIgVideos();
+      } catch (err) {
+        statusEl.textContent = err.message;
+        statusEl.className = "status-msg status-err";
+      }
+    });
+
+    document.getElementById("igManualForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const statusEl = document.getElementById("igSyncStatus");
+      statusEl.className = "status-msg hidden";
+      try {
+        const permalink = document.getElementById("igManualUrl").value.trim();
+        const caption = document.getElementById("igManualCaption").value.trim();
+        const res = await api("/api/admin/instagram-videos", {
+          method: "POST",
+          body: JSON.stringify({ permalink, caption }),
+        });
+        e.target.reset();
+        const nvList = document.getElementById("newVariantsList");
+        if (nvList) nvList.innerHTML = variantRowHtml();
+        statusEl.textContent = `Added! Showing latest ${res.videos.length}/10 videos.`;
+        statusEl.className = "status-msg status-ok";
+        loadAdminIgVideos();
+      } catch (err) {
+        statusEl.textContent = err.message;
+        statusEl.className = "status-msg status-err";
+      }
+    });
+
+    document.getElementById("igAdminList").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-del-ig]");
+      if (!btn) return;
+      try {
+        await api(`/api/admin/instagram-videos/${encodeURIComponent(btn.dataset.delIg)}`, { method: "DELETE" });
+        loadAdminIgVideos();
+      } catch (err) {
+        alert(err.message);
+      }
+    });
 
     document.getElementById("upiSettingsForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1282,6 +1456,8 @@
           body: JSON.stringify({ username, password, role }),
         });
         e.target.reset();
+        const nvList = document.getElementById("newVariantsList");
+        if (nvList) nvList.innerHTML = variantRowHtml();
         statusEl.textContent = `${role === "standard" ? "Standard" : "Admin"} user "${username}" created!`;
         statusEl.className = "status-msg status-ok";
         loadAdminUsers();

@@ -122,9 +122,22 @@ function renderProducts() {
   }
 
   els.emptyState.classList.add("hidden");
+  if (!state.selectedVariants) state.selectedVariants = {};
   els.productGrid.innerHTML = list
-    .map(
-      (p) => `
+    .map((p) => {
+      const variants = getActiveVariants(p);
+      const selLabel = variants ? (state.selectedVariants[p.sku] || variants[0].label) : "";
+      const activeVar = variants ? (variants.find((v) => v.label === selLabel) || variants[0]) : null;
+      const displayPrice = activeVar ? activeVar.price : p.price;
+      const varHtml = variants
+        ? `<div class="variant-pills">${variants
+            .map(
+              (v) =>
+                `<button type="button" class="variant-pill ${v.label === activeVar.label ? "active" : ""}" data-var-sku="${p.sku}" data-var-label="${escapeHtml(v.label)}">${escapeHtml(v.label)}</button>`
+            )
+            .join("")}</div>`
+        : `<div class="variant-pills"><button type="button" class="variant-pill active" style="cursor: default;">${escapeHtml(getDefaultVariantLabel(p))}</button></div>`;
+      return `
       <article class="product-card">
         <div class="card-media" data-sku="${p.sku}">
           <img src="${p.image}" alt="${escapeHtml(p.name)}" loading="lazy" />
@@ -135,16 +148,17 @@ function renderProducts() {
           <div class="card-category">${escapeHtml(p.category)}</div>
           <h3 class="card-title" data-sku="${p.sku}">${escapeHtml(p.name)}</h3>
           <p class="card-short">${escapeHtml(p.short_description)}</p>
+          ${varHtml}
           <div class="card-footer">
-            <span class="card-price">${formatINR(p.price)}</span>
+            <span class="card-price">${formatINR(displayPrice)}</span>
             <button type="button" class="btn btn-primary btn-add" data-add-sku="${p.sku}">
               Add to Cart
             </button>
           </div>
         </div>
       </article>
-    `
-    )
+    `;
+    })
     .join("");
 }
 
@@ -156,17 +170,43 @@ function escapeHtml(str) {
     .replace(/"/g, "&quot;");
 }
 
-function addToCart(sku) {
+function getDefaultVariantLabel(p) {
+  const txt = `${p.name || ""} ${p.short_description || ""}`;
+  const setMatch = /\(Set of\s+(\d+)\)/i.exec(txt);
+  if (setMatch) return `Set of ${setMatch[1]}`;
+  const inchMatch = /\((\d+(?:\.\d+)?)\s*Inch\)|(\d+(?:\.\d+)?)\s*"/i.exec(txt);
+  if (inchMatch) return `${inchMatch[1] || inchMatch[2]} Inch`;
+  return "Standard";
+}
+
+function getActiveVariants(p) {
+  if (!p || p.show_variants === false) return null;
+  return Array.isArray(p.variants) && p.variants.length ? p.variants : null;
+}
+
+function addToCart(sku, explicitVariantLabel = "") {
   const product = state.products.find((p) => p.sku === sku);
   if (!product) return;
-  const existing = state.cart.find((item) => item.sku === sku);
+  const variants = getActiveVariants(product);
+  let variantLabel = "";
+  let unitPrice = product.price;
+  let displayName = product.name;
+  if (variants) {
+    const chosen = explicitVariantLabel || (state.selectedVariants && state.selectedVariants[sku]) || variants[0].label;
+    const vObj = variants.find((v) => v.label === chosen) || variants[0];
+    variantLabel = vObj.label;
+    unitPrice = vObj.price;
+    displayName = `${product.name} (${variantLabel})`;
+  }
+  const existing = state.cart.find((item) => item.sku === sku && (item.variant || "") === variantLabel);
   if (existing) {
     existing.qty += 1;
   } else {
     state.cart.push({
       sku: product.sku,
-      name: product.name,
-      price: product.price,
+      variant: variantLabel,
+      name: displayName,
+      price: unitPrice,
       image: product.image,
       qty: 1,
     });
@@ -176,19 +216,19 @@ function addToCart(sku) {
   openCart();
 }
 
-function updateCartQty(sku, delta) {
-  const item = state.cart.find((i) => i.sku === sku);
+function updateCartQty(sku, delta, variant = "") {
+  const item = state.cart.find((i) => i.sku === sku && (i.variant || "") === variant);
   if (!item) return;
   item.qty += delta;
   if (item.qty <= 0) {
-    state.cart = state.cart.filter((i) => i.sku !== sku);
+    state.cart = state.cart.filter((i) => !(i.sku === sku && (i.variant || "") === variant));
   }
   saveCart();
   renderCart();
 }
 
-function removeFromCart(sku) {
-  state.cart = state.cart.filter((i) => i.sku !== sku);
+function removeFromCart(sku, variant = "") {
+  state.cart = state.cart.filter((i) => !(i.sku === sku && (i.variant || "") === variant));
   saveCart();
   renderCart();
 }
@@ -249,11 +289,11 @@ function renderCart() {
           <div class="cart-item-price">${formatINR(item.price)} &times; ${item.qty} = ${formatINR(item.price * item.qty)}</div>
           <div class="cart-item-controls">
             <div class="qty-box">
-              <button type="button" data-qty-sku="${item.sku}" data-delta="-1" aria-label="Decrease quantity">-</button>
+              <button type="button" data-qty-sku="${item.sku}" data-qty-var="${escapeHtml(item.variant || "")}" data-delta="-1" aria-label="Decrease quantity">-</button>
               <span>${item.qty}</span>
-              <button type="button" data-qty-sku="${item.sku}" data-delta="1" aria-label="Increase quantity">+</button>
+              <button type="button" data-qty-sku="${item.sku}" data-qty-var="${escapeHtml(item.variant || "")}" data-delta="1" aria-label="Increase quantity">+</button>
             </div>
-            <button type="button" class="remove-btn" data-remove-sku="${item.sku}">Remove</button>
+            <button type="button" class="remove-btn" data-remove-sku="${item.sku}" data-remove-var="${escapeHtml(item.variant || "")}">Remove</button>
           </div>
         </div>
       </div>
@@ -281,12 +321,43 @@ function closeCart() {
 function openProductModal(sku) {
   const p = state.products.find((item) => item.sku === sku);
   if (!p) return;
+  if (!state.selectedVariants) state.selectedVariants = {};
+  const variants = getActiveVariants(p);
+  const selLabel = variants ? (state.selectedVariants[p.sku] || variants[0].label) : "";
+  const activeVar = variants ? (variants.find((v) => v.label === selLabel) || variants[0]) : null;
+
   els.modalImg.src = p.image;
   els.modalImg.alt = p.name;
   els.modalCategory.textContent = p.category;
   els.modalSku.textContent = p.sku;
   els.modalTitle.textContent = p.name;
-  els.modalPrice.textContent = formatINR(p.price);
+  els.modalPrice.textContent = formatINR(activeVar ? activeVar.price : p.price);
+  const modalVarsEl = document.getElementById("modalVariants");
+  if (modalVarsEl) {
+    if (variants) {
+      modalVarsEl.innerHTML = variants
+        .map(
+          (v) =>
+            `<button type="button" class="variant-pill ${v.label === activeVar.label ? "active" : ""}" data-modal-var="${escapeHtml(v.label)}">${escapeHtml(v.label)} &mdash; ${formatINR(v.price)}</button>`
+        )
+        .join("");
+      modalVarsEl.classList.remove("hidden");
+      modalVarsEl.onclick = (ev) => {
+        const btn = ev.target.closest("[data-modal-var]");
+        if (!btn) return;
+        const lbl = btn.dataset.modalVar;
+        const vObj = variants.find((v) => v.label === lbl);
+        if (!vObj) return;
+        state.selectedVariants[p.sku] = vObj.label;
+        els.modalPrice.textContent = formatINR(vObj.price);
+        modalVarsEl.querySelectorAll(".variant-pill").forEach((b) => b.classList.toggle("active", b.dataset.modalVar === vObj.label));
+        renderProducts();
+      };
+    } else {
+      modalVarsEl.innerHTML = "";
+      modalVarsEl.classList.add("hidden");
+    }
+  }
   els.modalShort.textContent = p.short_description;
   els.modalDesc.textContent = p.description;
   els.modalStock.textContent = p.in_stock ? `In Stock (${p.stock} available)` : "Out of Stock";
@@ -325,6 +396,13 @@ els.heroFeaturedBtn.addEventListener("click", () => {
 });
 
 els.productGrid.addEventListener("click", (e) => {
+  const varBtn = e.target.closest("[data-var-sku]");
+  if (varBtn) {
+    if (!state.selectedVariants) state.selectedVariants = {};
+    state.selectedVariants[varBtn.dataset.varSku] = varBtn.dataset.varLabel;
+    renderProducts();
+    return;
+  }
   const addBtn = e.target.closest("[data-add-sku]");
   if (addBtn) {
     addToCart(addBtn.dataset.addSku);
@@ -355,12 +433,12 @@ els.closeCartBackdrop.addEventListener("click", closeCart);
 els.cartItems.addEventListener("click", (e) => {
   const qtyBtn = e.target.closest("[data-qty-sku]");
   if (qtyBtn) {
-    updateCartQty(qtyBtn.dataset.qtySku, Number(qtyBtn.dataset.delta));
+    updateCartQty(qtyBtn.dataset.qtySku, Number(qtyBtn.dataset.delta), qtyBtn.dataset.qtyVar || "");
     return;
   }
   const remBtn = e.target.closest("[data-remove-sku]");
   if (remBtn) {
-    removeFromCart(remBtn.dataset.removeSku);
+    removeFromCart(remBtn.dataset.removeSku, remBtn.dataset.removeVar || "");
   }
 });
 
@@ -460,7 +538,7 @@ els.cartItems.addEventListener("click", (e) => {
           pincode: isPickupOrder ? "" : custPincodeEl.value,
           address: finalAddress,
         },
-        items: state.cart.map((i) => ({ sku: i.sku, qty: i.qty })),
+        items: state.cart.map((i) => ({ sku: i.sku, qty: i.qty, variant: i.variant || "" })),
       }),
     });
     const data = await res.json();
@@ -644,10 +722,11 @@ if (removeCouponBtn) {
 }
 
 async function init() {
-  const [prodRes, setRes, catRes] = await Promise.all([
+  const [prodRes, setRes, catRes, igRes] = await Promise.all([
     fetch("/api/products"),
     fetch("/api/settings").catch(() => null),
     fetch("/api/categories").catch(() => null),
+    fetch("/api/instagram-videos").catch(() => null),
   ]);
   state.products = await prodRes.json();
   if (setRes && setRes.ok) {
@@ -700,6 +779,97 @@ async function init() {
   renderCategories();
   renderProducts();
   renderCart();
+  initHeroSlider();
+  if (igRes && igRes.ok) {
+    renderIgVideos(await igRes.json());
+  }
+}
+
+function renderIgVideos(videos) {
+  const wrap = document.getElementById("igReelsWrap");
+  const grid = document.getElementById("igReelsGrid");
+  if (!wrap || !grid || !Array.isArray(videos) || !videos.length) return;
+  wrap.classList.remove("hidden");
+  grid.innerHTML = videos.slice(0, 10).map((v) => {
+    const cleanUrl = String(v.permalink || "").split("?")[0].replace(/\/+$/, "");
+    const mediaHtml = v.media_url
+      ? `<video src="${escapeHtml(v.media_url)}" poster="${escapeHtml(v.thumbnail_url || "")}" controls playsinline preload="metadata"></video>`
+      : `<iframe src="${escapeHtml(cleanUrl)}/embed/" loading="lazy" allowtransparency="true"></iframe>`;
+    return `
+      <article class="ig-reel-card">
+        <div class="ig-reel-media">${mediaHtml}</div>
+        <div class="ig-reel-body">
+          <p class="ig-reel-cap">${escapeHtml(v.caption || "Xtuti Home Reel")}</p>
+          <a href="${escapeHtml(v.permalink || "https://www.instagram.com/xtutihome")}" target="_blank" rel="noopener" class="ig-reel-link">Watch on Instagram &rarr;</a>
+        </div>
+      </article>
+    `;
+  }).join("");
+}
+
+function initHeroSlider() {
+  const slidesWrap = document.getElementById("heroSlides");
+  const dotsWrap = document.getElementById("heroDots");
+  const sliderBox = document.getElementById("heroSlider");
+  const prevBtn = document.getElementById("heroPrevBtn");
+  const nextBtn = document.getElementById("heroNextBtn");
+  if (!slidesWrap || !dotsWrap || !sliderBox) return;
+
+  const featured = state.products.filter((p) => p.featured && p.image && !p.image.includes("xtuti-logo"));
+  const items = (featured.length ? featured : state.products).slice(0, 8);
+  if (!items.length) return;
+
+  let idx = 0;
+  let timer = null;
+
+  slidesWrap.innerHTML = items
+    .map(
+      (p, i) => `
+      <div class="hero-slide ${i === 0 ? "active" : ""}" data-hero-sku="${p.sku}">
+        <img src="${p.image}" alt="${escapeHtml(p.name)}" />
+        <div class="hero-slide-caption">
+          <div>
+            <div class="hero-slide-cat">${escapeHtml(p.category)}</div>
+            <div class="hero-slide-name">${escapeHtml(p.name)}</div>
+          </div>
+          <span class="hero-slide-price">${formatINR(p.price)}</span>
+        </div>
+      </div>
+    `
+    )
+    .join("");
+
+  dotsWrap.innerHTML = items
+    .map((_, i) => `<button type="button" class="hero-dot ${i === 0 ? "active" : ""}" data-dot="${i}" aria-label="Slide ${i + 1}"></button>`)
+    .join("");
+
+  const showSlide = (next) => {
+    const slides = slidesWrap.querySelectorAll(".hero-slide");
+    const dots = dotsWrap.querySelectorAll(".hero-dot");
+    idx = (next + items.length) % items.length;
+    slides.forEach((s, i) => s.classList.toggle("active", i === idx));
+    dots.forEach((d, i) => d.classList.toggle("active", i === idx));
+  };
+
+  const startAuto = () => {
+    if (timer) clearInterval(timer);
+    timer = setInterval(() => showSlide(idx + 1), 4000);
+  };
+
+  if (prevBtn) prevBtn.onclick = () => { showSlide(idx - 1); startAuto(); };
+  if (nextBtn) nextBtn.onclick = () => { showSlide(idx + 1); startAuto(); };
+  dotsWrap.onclick = (e) => {
+    const dot = e.target.closest("[data-dot]");
+    if (dot) { showSlide(Number(dot.dataset.dot)); startAuto(); }
+  };
+  slidesWrap.onclick = (e) => {
+    const slide = e.target.closest("[data-hero-sku]");
+    if (slide) openProductModal(slide.dataset.heroSku);
+  };
+  sliderBox.onmouseenter = () => { if (timer) clearInterval(timer); };
+  sliderBox.onmouseleave = startAuto;
+
+  startAuto();
 }
 
 init();
